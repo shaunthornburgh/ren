@@ -8,7 +8,6 @@ from app.deps import (
     get_current_active_user,
     get_current_user_optional,
     get_db,
-    require_role,
 )
 from app.models.calendar import Calendar
 from app.models.user import User, UserRole
@@ -59,11 +58,9 @@ def _get_owned_calendar(
 def create_calendar(
     calendar_in: CalendarCreate,
     db: Annotated[Session, Depends(get_db)],
-    current_user: Annotated[
-        User, Depends(require_role(UserRole.ORGANIZER, UserRole.ADMIN))
-    ],
+    current_user: Annotated[User, Depends(get_current_active_user)],
 ) -> CalendarRead:
-    """Create a new calendar. Organizers (and admins) only."""
+    """Create a new calendar. Any signed-in user can host."""
     calendar = crud.calendar.create(
         db, obj_in=calendar_in, owner_id=current_user.id
     )
@@ -73,11 +70,9 @@ def create_calendar(
 @router.get("/me", response_model=list[CalendarRead])
 def list_my_calendars(
     db: Annotated[Session, Depends(get_db)],
-    current_user: Annotated[
-        User, Depends(require_role(UserRole.ORGANIZER, UserRole.ADMIN))
-    ],
+    current_user: Annotated[User, Depends(get_current_active_user)],
 ) -> list[CalendarRead]:
-    """List the caller's own calendars. Organizers/admins only.
+    """List the caller's own calendars. Any signed-in user.
 
     Declared before ``/{slug}`` so the literal ``/me`` path wins.
     """

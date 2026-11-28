@@ -46,3 +46,19 @@
 **Why it matters:** `coding-standards.md` (Code Quality) asks to keep functions under 50 lines when possible. `build_order_confirmation` runs 68 lines (250-317) and interleaves text-part lines, HTML markup, and image collection for events and tickets in one loop; every other function in `email.py` is under 50 lines. It is standards drift, not a defect: the output was verified correct.
 **Suggested fix:** Extract the per-event block (text lines, HTML fragment, and its tickets' QR images) into a small private helper such as `_render_event(event) -> tuple[list[str], str, list[tuple[str, bytes]]]`. No current requirement lost.
 **Resolution:**
+
+### F-08 [P2] open - Nameless registrations all probe one "personal-N" slug chain
+
+**File:** backend/app/crud/calendar.py:79 (probe loop at backend/app/crud/calendar.py:22)
+**Found:** 2026-11-28 by /audit independent (scope: current; lens: performance)
+**Why it matters:** Full name is optional on the register form (frontend/app/pages/register.vue:46), so every user who skips it gets a calendar named "Personal". `_unique_slug` probes `personal`, `personal-2`, ... one SELECT at a time, so the Nth nameless registration runs N queries inside the unauthenticated `POST /auth/register` transaction. The same single shared prefix also makes the spec's accepted concurrent-slug 500 far more likely than the same-full-name case the spec reasoned about: any two nameless signups at the same moment race for the same next slug. Code path confirmed; the latency at a given user count is not measured.
+**Suggested fix:** Keep the `x`, `x-2` format but resolve the next free suffix in one query (select existing slugs equal to `base` or matching `base-%` and pick max+1), or, with a user decision because it changes the spec's slug contract, give the "Personal" fallback a short random suffix. No current requirement lost with the first option.
+**Resolution:**
+
+### F-09 [P3] open - Max-length full name makes the second same-name registration fail
+
+**File:** backend/app/crud/calendar.py:27
+**Found:** 2026-11-28 by /audit independent (scope: current; lens: quality)
+**Why it matters:** `UserCreate.full_name` has no length limit below the 255-character column, and `_slugify` does not truncate. A 254-255 character ASCII name yields a 254-255 character slug; the next registration with that name gets `<slug>-2`, which exceeds `calendars.slug` String(255), so the flush fails, the transaction rolls back, and registration returns 500 for that person indefinitely. The truncation gap predates this feature (`POST /calendars` with a long name), but registration now depends on it. Unlikely in practice.
+**Suggested fix:** Truncate the slug base in `_unique_slug` (for example `base[:240]`) before appending the suffix. No current requirement lost.
+**Resolution:**

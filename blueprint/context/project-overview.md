@@ -1,6 +1,6 @@
 # Ren - Project Overview
 
-<!-- blueprint:source-hash a11c043e54eef0b04a39872668d5f7b46bc3857dca8ab8a47cfd5fbbad634d41 -->
+<!-- blueprint:source-hash 2547bd2553da268ab7d7e46fd4e48977f5d5006031b28936fba8842963836fb2 -->
 
 > Event ticketing for independent organizers and communities: run calendars of
 > events, sell tickets through Stripe, and check guests in by QR code.

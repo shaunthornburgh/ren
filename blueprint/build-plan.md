@@ -27,17 +27,18 @@ Do not renumber completed features; their archived specs refer to those IDs.
 - [x] 16. **Admin area** - UI for the admin role to manage users, roles, and events
 - [x] 17. **Organizer analytics** - sales, revenue, and attendance reporting on the dashboard
 - [x] 18. **Ticket emails** - email order confirmation with QR tickets after payment
-- [ ] 19. **Refunds and cancellations** - refund paid orders via Stripe and handle event cancellation for ticket holders
-- [ ] 20. **Forgot password** - password reset flow via email
-- [ ] 21. **Discount codes** - organizer-created promo codes that reduce ticket price at checkout
-- [ ] 22. **Waitlist** - allow attendees to join a waitlist when an event or ticket type is sold out
-- [ ] 23. **Payouts** - organizer payout tracking and status (or Stripe Connect onboarding if you go that route)
-- [ ] 24. **Invoices** - downloadable invoices/receipts for completed orders
-- [ ] 25. **Event privacy** - private/unlisted events (link-only or invite-only) vs public
-- [ ] 26. **Categories and tags** - tag events so search and discovery can filter by category
-- [ ] 27. **Profile social links** - add website and social links to user profiles
-- [ ] 28. **Add-ons** - optional purchasable extras (e.g. paddle board, merch) attached to an event or order
-- [ ] 29. **Invitations** - invite specific people to an event (email or link)
-- [ ] 30. **Message templates** - reusable message templates for organizer-to-guest emails
+- [x] 19. **Luma-style hosting** - auto-create personal calendar on register; remove ORGANIZER role gate from calendar and event creation so any authenticated user can host
+- [ ] 20. **Refunds and cancellations** - refund paid orders via Stripe and handle event cancellation for ticket holders
+- [ ] 21. **Forgot password** - password reset flow via email
+- [ ] 22. **Discount codes** - organizer-created promo codes that reduce ticket price at checkout
+- [ ] 23. **Waitlist** - allow attendees to join a waitlist when an event or ticket type is sold out
+- [ ] 24. **Payouts** - organizer payout tracking and status (or Stripe Connect onboarding if you go that route)
+- [ ] 25. **Invoices** - downloadable invoices/receipts for completed orders
+- [ ] 26. **Event privacy** - private/unlisted events (link-only or invite-only) vs public
+- [ ] 27. **Categories and tags** - tag events so search and discovery can filter by category
+- [ ] 28. **Profile social links** - add website and social links to user profiles
+- [ ] 29. **Add-ons** - optional purchasable extras (e.g. paddle board, merch) attached to an event or order
+- [ ] 30. **Invitations** - invite specific people to an event (email or link)
+- [ ] 31. **Message templates** - reusable message templates for organizer-to-guest emails
 > TODO (confirm): roadmap order is a guess; reorder 16-19 to the order you want
 > to build them.

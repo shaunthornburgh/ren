@@ -21,7 +21,6 @@ from app.deps import (
     get_current_user_optional,
     get_db,
     load_manageable_event,
-    require_role,
 )
 from app.models.event import Event, EventStatus
 from app.models.user import User, UserRole
@@ -138,11 +137,9 @@ def create_event(
     event_in: EventCreate,
     db: Annotated[Session, Depends(get_db)],
     background_tasks: BackgroundTasks,
-    current_user: Annotated[
-        User, Depends(require_role(UserRole.ORGANIZER, UserRole.ADMIN))
-    ],
+    current_user: Annotated[User, Depends(get_current_active_user)],
 ) -> Event:
-    """Create a new event. Organizers (and admins) only.
+    """Create a new event. Any signed-in user can host.
 
     Every event belongs to a calendar the caller owns. If it's created already
     published, the calendar's followers are notified (in-app + email).
@@ -173,11 +170,9 @@ def list_events(
 @router.get("/me", response_model=list[OrganizerEventRead])
 def list_my_events(
     db: Annotated[Session, Depends(get_db)],
-    current_user: Annotated[
-        User, Depends(require_role(UserRole.ORGANIZER, UserRole.ADMIN))
-    ],
+    current_user: Annotated[User, Depends(get_current_active_user)],
 ) -> list[OrganizerEventRead]:
-    """List the caller's own events with sales stats. Organizers/admins only.
+    """List the caller's own events with sales stats. Any signed-in user.
 
     Declared before ``/{event_id}`` so the literal ``/me`` path wins.
     """

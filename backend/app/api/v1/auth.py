@@ -31,13 +31,24 @@ def register(
     user_in: UserCreate,
     db: Annotated[Session, Depends(get_db)],
 ) -> User:
-    """Register a new customer account."""
+    """Register a new customer account with its personal calendar.
+
+    The user and calendar are committed together: if either insert fails,
+    neither is persisted.
+    """
     if crud.user.get_by_email(db, email=user_in.email) is not None:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="A user with this email already exists.",
         )
-    user = crud.user.create(db, obj_in=user_in)
+    try:
+        user = crud.user.create(db, obj_in=user_in, commit=False)
+        crud.calendar.create_personal(db, user=user)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    db.refresh(user)
     # Link any host invites that were waiting on this email.
     crud.event_host.link_pending_for_user(db, user=user)
     return user

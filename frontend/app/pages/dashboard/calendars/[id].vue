@@ -5,7 +5,7 @@ import type {
   CalendarUpdate,
 } from '~/types/api'
 
-definePageMeta({ middleware: 'organizer' })
+definePageMeta({ middleware: 'auth' })
 
 const route = useRoute()
 const { apiFetch } = useApi()

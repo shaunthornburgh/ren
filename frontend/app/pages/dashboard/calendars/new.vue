@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { CalendarCreate, CalendarRead } from '~/types/api'
 
-definePageMeta({ middleware: 'organizer' })
+definePageMeta({ middleware: 'auth' })
 
 const { apiFetch } = useApi()
 const router = useRouter()

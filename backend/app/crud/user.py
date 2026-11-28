@@ -19,9 +19,17 @@ def get_by_email(db: Session, *, email: str) -> User | None:
 
 
 def create(
-    db: Session, *, obj_in: UserCreate, role: UserRole = UserRole.CUSTOMER
+    db: Session,
+    *,
+    obj_in: UserCreate,
+    role: UserRole = UserRole.CUSTOMER,
+    commit: bool = True,
 ) -> User:
-    """Persist a new user with a hashed password."""
+    """Persist a new user with a hashed password.
+
+    With ``commit=False`` the row is only flushed (so ``id`` is set) and the
+    caller owns the transaction.
+    """
     user = User(
         email=obj_in.email,
         full_name=obj_in.full_name,
@@ -29,6 +37,9 @@ def create(
         role=role,
     )
     db.add(user)
+    if not commit:
+        db.flush()
+        return user
     db.commit()
     db.refresh(user)
     return user

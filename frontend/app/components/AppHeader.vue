@@ -10,11 +10,11 @@ const nav = computed(() => {
     { label: 'Events', to: '/events' },
     { label: 'My Tickets', to: '/my-tickets' },
   ]
-  const role = user.value?.role
-  if (role === 'organizer' || role === 'admin') {
+  // Any signed-in user can host, so everyone gets the dashboard.
+  if (isAuthenticated.value) {
     links.push({ label: 'Dashboard', to: '/dashboard' })
   }
-  if (role === 'admin') {
+  if (user.value?.role === 'admin') {
     links.push({ label: 'Admin', to: '/admin' })
   }
   return links

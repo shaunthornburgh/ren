@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.models.calendar import Calendar, CalendarFollower
 from app.models.event import Event, EventStatus
+from app.models.user import User
 from app.schemas.calendar import CalendarCreate, CalendarUpdate
 
 _SLUG_RE = re.compile(r"[^a-z0-9]+")
@@ -51,11 +52,13 @@ def get_multi_by_owner(db: Session, *, owner_id: int) -> list[Calendar]:
 
 
 def create(
-    db: Session, *, obj_in: CalendarCreate, owner_id: int
+    db: Session, *, obj_in: CalendarCreate, owner_id: int, commit: bool = True
 ) -> Calendar:
     """Persist a new calendar owned by the given user.
 
     Generates a unique slug from ``obj_in.slug`` when provided, else the name.
+    With ``commit=False`` the row is only flushed and the caller owns the
+    transaction.
     """
     data = obj_in.model_dump()
     requested_slug = data.pop("slug", None) or data["name"]
@@ -65,9 +68,27 @@ def create(
         owner_id=owner_id,
     )
     db.add(calendar)
+    if not commit:
+        db.flush()
+        return calendar
     db.commit()
     db.refresh(calendar)
     return calendar
+
+
+def create_personal(db: Session, *, user: User) -> Calendar:
+    """Create a new user's personal calendar without committing.
+
+    Named after the user's full name (never their email, since the slug is
+    public), falling back to "Personal".
+    """
+    name = (user.full_name or "").strip() or "Personal"
+    return create(
+        db,
+        obj_in=CalendarCreate(name=name, is_public=True),
+        owner_id=user.id,
+        commit=False,
+    )
 
 
 def update(
