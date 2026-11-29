@@ -21,7 +21,7 @@ export default defineNuxtConfig({
       // .env.example. A Maps browser key is always visible to the client, so
       // it is restricted in Cloud Console by HTTP referrer and by API rather
       // than kept secret. Blank = Places/map features degrade gracefully.
-      googleMapsApiKey: '',
+      googleMapsApiKey: process.env.NUXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
     },
   },
 
