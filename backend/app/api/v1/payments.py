@@ -16,6 +16,7 @@ from app import crud
 from app.core import email
 from app.core import stripe as stripe_service
 from app.deps import get_current_active_user, get_db
+from app.models.event import EventStatus
 from app.models.order import OrderStatus
 from app.models.user import User
 from app.schemas.order import CheckoutSessionRead
@@ -35,33 +36,50 @@ def create_checkout_session(
     db: Annotated[Session, Depends(get_db)],
     current_user: Annotated[User, Depends(get_current_active_user)],
 ) -> CheckoutSessionRead:
-    """Create a Stripe Checkout Session for the caller's pending order."""
-    order = crud.order.get(db, id=order_id)
-    if order is None or order.user_id != current_user.id:
-        # Don't leak the existence of other users' orders.
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Order not found"
-        )
-    if order.status is not OrderStatus.PENDING:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Order is {order.status.value}, not awaiting payment.",
-        )
+    """Create a Stripe Checkout Session for the caller's pending order.
 
+    The order stays locked through the Stripe call and the commit, so the
+    event-cancellation job can't release it in between (it takes the same
+    lock before expiring sessions and releasing).
+    """
+    order = crud.order.lock_pending(db, id=order_id)
     try:
+        if order is None or order.user_id != current_user.id:
+            # Don't leak the existence of other users' orders.
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND, detail="Order not found"
+            )
+        if order.status is not OrderStatus.PENDING:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Order is {order.status.value}, not awaiting payment.",
+            )
+        if any(
+            item.ticket_type.event.status is EventStatus.CANCELLED
+            for item in order.items
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="This event has been cancelled.",
+            )
         session = stripe_service.create_checkout_session(order)
     except stripe_service.StripeNotConfiguredError:
+        db.rollback()
         logger.exception("Stripe is not configured")
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Payments are not currently available.",
         )
     except stripe.error.StripeError:
+        db.rollback()
         logger.exception("Failed to create Stripe Checkout Session")
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="Could not create a payment session.",
         )
+    except HTTPException:
+        db.rollback()
+        raise
 
     order.stripe_session_id = session.id
     db.add(order)

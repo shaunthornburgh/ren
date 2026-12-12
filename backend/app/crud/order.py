@@ -1,14 +1,21 @@
-from collections import defaultdict
+import logging
+from collections import Counter, defaultdict
 from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from decimal import Decimal
 
-from sqlalchemy import select
+from sqlalchemy import exists, select
 from sqlalchemy.orm import Session, selectinload
 
+from app.core import stripe as stripe_service
 from app.core.email import (
     ConfirmationEvent,
     ConfirmationTicket,
     OrderConfirmationEmail,
+    RefundEmail,
 )
+from app.models.event import Event, EventStatus
 from app.models.order import Order, OrderStatus
 from app.models.order_item import OrderItem
 from app.models.registration_question import (
@@ -19,6 +26,8 @@ from app.models.ticket import Ticket, TicketStatus, generate_ticket_code
 from app.models.ticket_type import TicketType
 from app.models.user import User
 from app.schemas.order import OrderCreate
+
+logger = logging.getLogger(__name__)
 
 
 class OrderError(Exception):
@@ -45,6 +54,55 @@ class InvalidQuestionError(OrderError):
     """An answer references a question that doesn't belong to this order."""
 
 
+class EventNotOnSaleError(OrderError):
+    """A requested ticket type belongs to a cancelled event."""
+
+
+class OrderNotFoundError(OrderError):
+    """The order doesn't exist or has no tickets for the given event."""
+
+
+class OrderNotRefundableError(OrderError):
+    """The order can't be refunded for the given event."""
+
+
+class AlreadyRefundedError(OrderNotRefundableError):
+    """The order's tickets for the event have already been refunded."""
+
+
+@dataclass
+class RefundResult:
+    """Outcome of :func:`refund_for_event`."""
+
+    order: Order
+    event_id: int
+    amount: Decimal
+
+
+def _event_tickets(order: Order, event_id: int) -> list[Ticket]:
+    """The order's tickets (any status) whose ticket type belongs to the event."""
+    return [t for t in order.tickets if t.ticket_type.event_id == event_id]
+
+
+def self_refund_block_reason(order: Order, event: Event) -> str | None:
+    """Why the buyer can't refund this order for this event themselves, or None.
+
+    Buyers may refund a paid order until the event starts, as long as none of
+    its tickets for the event has been checked in. Hosts aren't bound by this.
+    Needs ``order.tickets`` (and their types) loaded.
+    """
+    tickets = _event_tickets(order, event.id)
+    if order.status is not OrderStatus.PAID or not any(
+        t.status is not TicketStatus.CANCELLED for t in tickets
+    ):
+        return "This order has nothing left to refund for this event."
+    if datetime.now(timezone.utc) >= event.start_datetime:
+        return "This event has started, so please contact the host about a refund."
+    if any(t.status is TicketStatus.USED for t in tickets):
+        return "A ticket on this order has been checked in, so it can't be refunded."
+    return None
+
+
 def get(db: Session, *, id: int) -> Order | None:
     """Fetch a single order with its items (and their ticket types) loaded."""
     stmt = (
@@ -56,6 +114,24 @@ def get(db: Session, *, id: int) -> Order | None:
         )
     )
     return db.scalars(stmt).first()
+
+
+def lock_pending(db: Session, *, id: int) -> Order | None:
+    """Lock an order row (re-read under the lock) with its lines, ticket types
+    and events loaded, for work that must not race a status change: opening a
+    Checkout Session, or releasing the order when its event is cancelled. The
+    lock lasts until the caller commits or rolls back."""
+    return db.scalars(
+        select(Order)
+        .where(Order.id == id)
+        .options(
+            selectinload(Order.items)
+            .selectinload(OrderItem.ticket_type)
+            .selectinload(TicketType.event)
+        )
+        .with_for_update(of=Order)
+        .execution_options(populate_existing=True)
+    ).first()
 
 
 def get_confirmation_email(
@@ -115,11 +191,17 @@ def get_multi_by_user(
     skip: int = 0,
     limit: int = 100,
 ) -> Sequence[Order]:
-    """List a user's orders (newest first), with tickets eagerly loaded."""
+    """List a user's orders (newest first), with tickets and each line's event
+    eagerly loaded."""
     stmt = (
         select(Order)
         .where(Order.user_id == user_id)
-        .options(selectinload(Order.items), selectinload(Order.tickets))
+        .options(
+            selectinload(Order.items)
+            .selectinload(OrderItem.ticket_type)
+            .selectinload(TicketType.event),
+            selectinload(Order.tickets).selectinload(Ticket.ticket_type),
+        )
         .order_by(Order.created_at.desc())
         .offset(skip)
         .limit(limit)
@@ -142,6 +224,7 @@ def get_event_guests(db: Session, *, event_id: int) -> Sequence[Order]:
         .options(
             selectinload(Order.user),
             selectinload(Order.items).selectinload(OrderItem.ticket_type),
+            selectinload(Order.tickets).selectinload(Ticket.ticket_type),
             selectinload(Order.registration_answers).selectinload(
                 RegistrationAnswer.question
             ),
@@ -196,6 +279,7 @@ def create(db: Session, *, obj_in: OrderCreate, user_id: int) -> Order:
             .where(TicketType.id.in_(wanted))
             .order_by(TicketType.id)
             .with_for_update()
+            .execution_options(populate_existing=True)
         )
         ticket_types = {tt.id: tt for tt in db.scalars(stmt).all()}
 
@@ -207,6 +291,10 @@ def create(db: Session, *, obj_in: OrderCreate, user_id: int) -> Order:
             if ticket_type is None:
                 raise TicketTypeNotFoundError(
                     f"Ticket type {ticket_type_id} not found."
+                )
+            if ticket_type.event.status is EventStatus.CANCELLED:
+                raise EventNotOnSaleError(
+                    f"'{ticket_type.event.title}' has been cancelled."
                 )
             if quantity > ticket_type.max_per_order:
                 raise QuantityExceedsMaxError(
@@ -305,12 +393,18 @@ def fulfill(
             .where(Order.id == order_id)
             .options(selectinload(Order.items))
             .with_for_update()
+            .execution_options(populate_existing=True)
         )
         order = db.scalars(stmt).first()
         if order is None:
             return None, False
         if order.status is not OrderStatus.PENDING:
             # Already fulfilled or cancelled — nothing to do (idempotent).
+            if order.status is OrderStatus.CANCELLED:
+                logger.warning(
+                    "Payment completed for cancelled order %s; refund it in Stripe.",
+                    order.id,
+                )
             return order, False
 
         for item in order.items:
@@ -322,6 +416,23 @@ def fulfill(
                     code=generate_ticket_code(),
                 )
                 for _ in range(item.quantity)
+            )
+
+        cancelled = db.scalars(
+            select(Event.id)
+            .join(TicketType, TicketType.event_id == Event.id)
+            .where(
+                TicketType.id.in_([item.ticket_type_id for item in order.items]),
+                Event.status == EventStatus.CANCELLED,
+            )
+        ).all()
+        if cancelled:
+            # Paid just as its event was cancelled: the host can refund it
+            # from the guest list.
+            logger.warning(
+                "Order %s paid for cancelled event(s) %s; needs a refund.",
+                order.id,
+                sorted(set(cancelled)),
             )
 
         order.status = OrderStatus.PAID
@@ -349,6 +460,7 @@ def release(db: Session, *, order_id: int) -> Order | None:
             .where(Order.id == order_id)
             .options(selectinload(Order.items))
             .with_for_update()
+            .execution_options(populate_existing=True)
         )
         order = db.scalars(stmt).first()
         if order is None:
@@ -363,6 +475,7 @@ def release(db: Session, *, order_id: int) -> Order | None:
                 .where(TicketType.id.in_(wanted))
                 .order_by(TicketType.id)
                 .with_for_update()
+                .execution_options(populate_existing=True)
             )
             ticket_types = {tt.id: tt for tt in db.scalars(tt_stmt).all()}
             for item in order.items:
@@ -378,3 +491,189 @@ def release(db: Session, *, order_id: int) -> Order | None:
     except Exception:
         db.rollback()
         raise
+
+
+def status_for_event(order: Order, event_id: int) -> OrderStatus:
+    """The order's status as seen from one event: REFUNDED once every one of its
+    tickets for that event has been refunded, even while the order stays PAID
+    for another event. Needs ``order.tickets`` (and their types) loaded."""
+    tickets = _event_tickets(order, event_id)
+    if (
+        order.refunded_at is not None
+        and tickets
+        and all(t.status is TicketStatus.CANCELLED for t in tickets)
+    ):
+        return OrderStatus.REFUNDED
+    return order.status
+
+
+def _lock_for_refund(db: Session, *, order_id: int, event_id: int) -> Order:
+    """Lock the order, then its tickets for the event, re-reading both.
+
+    Locking the tickets means a door check-in can't land between the refund's
+    checks and its write (check-in locks only the ticket row).
+    """
+    order = db.scalars(
+        select(Order)
+        .where(Order.id == order_id)
+        .options(
+            selectinload(Order.items),
+            selectinload(Order.tickets).selectinload(Ticket.ticket_type),
+        )
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ).first()
+    if order is None:
+        raise OrderNotFoundError("Order not found.")
+    db.scalars(
+        select(Ticket)
+        .join(TicketType, TicketType.id == Ticket.ticket_type_id)
+        .where(Ticket.order_id == order.id, TicketType.event_id == event_id)
+        .order_by(Ticket.id)
+        .with_for_update(of=Ticket)
+        .execution_options(populate_existing=True)
+    ).all()
+    return order
+
+
+def _refundable_tickets(
+    db: Session, *, order: Order, event_id: int, self_service: bool
+) -> list[Ticket]:
+    """The order's live tickets for the event, or raise why they can't be
+    refunded."""
+    event_tickets = _event_tickets(order, event_id)
+    if not event_tickets:
+        raise OrderNotFoundError("Order not found.")
+    if order.status is OrderStatus.REFUNDED:
+        raise AlreadyRefundedError("This order has already been refunded.")
+    if order.status is not OrderStatus.PAID:
+        raise OrderNotRefundableError(
+            f"Only paid orders can be refunded; this one is {order.status.value}."
+        )
+    if self_service:
+        reason = self_refund_block_reason(order, db.get(Event, event_id))
+        if reason:
+            raise OrderNotRefundableError(reason)
+    live = [t for t in event_tickets if t.status is not TicketStatus.CANCELLED]
+    if not live:
+        raise AlreadyRefundedError(
+            "This order's tickets for the event are already refunded."
+        )
+    return live
+
+
+def _apply_refund(
+    db: Session, *, order: Order, live: list[Ticket], amount: Decimal
+) -> None:
+    """Cancel and restock the refunded tickets and record the refund."""
+    restock = Counter(t.ticket_type_id for t in live)
+    ticket_types = db.scalars(
+        select(TicketType)
+        .where(TicketType.id.in_(restock))
+        .order_by(TicketType.id)
+        .with_for_update()
+        # Re-read stock under the lock: the ticket types were loaded
+        # (unlocked) with the order, before the Stripe call.
+        .execution_options(populate_existing=True)
+    ).all()
+    for ticket_type in ticket_types:
+        ticket_type.quantity_available += restock[ticket_type.id]
+
+    for ticket in live:
+        ticket.status = TicketStatus.CANCELLED
+    order.refunded_amount = Decimal(order.refunded_amount or 0) + amount
+    order.refunded_at = datetime.now(timezone.utc)
+    if all(t.status is TicketStatus.CANCELLED for t in order.tickets):
+        order.status = OrderStatus.REFUNDED
+
+
+def refund_for_event(
+    db: Session, *, order_id: int, event_id: int, self_service: bool = False
+) -> RefundResult:
+    """Refund every non-cancelled ticket of a paid order for one event.
+
+    Locks the order, its tickets for the event, then its ticket types (ordered
+    by id, matching :func:`release`) so concurrent refunds and check-ins
+    serialize. Stripe is called before any state changes; if it fails nothing
+    is written. The order becomes REFUNDED once it has no live tickets left.
+    Callers check who may refund; ``self_service`` applies the buyer's limits
+    (:func:`self_refund_block_reason`) under the lock.
+
+    Raises ``OrderNotFoundError``, ``OrderNotRefundableError``,
+    ``stripe_service.StripeNotConfiguredError`` or ``stripe.error.StripeError``.
+    """
+    try:
+        order = _lock_for_refund(db, order_id=order_id, event_id=event_id)
+        live = _refundable_tickets(
+            db, order=order, event_id=event_id, self_service=self_service
+        )
+        unit_price = {item.ticket_type_id: item.unit_price for item in order.items}
+        amount = sum(
+            (Decimal(unit_price[t.ticket_type_id]) for t in live), Decimal("0.00")
+        )
+        if amount > 0:
+            if not order.stripe_payment_intent_id:
+                raise OrderNotRefundableError(
+                    "This order has no Stripe payment to refund."
+                )
+            stripe_service.create_refund(
+                payment_intent_id=order.stripe_payment_intent_id,
+                amount=amount,
+                idempotency_key=f"refund-order-{order.id}-event-{event_id}",
+                metadata={"order_id": str(order.id), "event_id": str(event_id)},
+            )
+        _apply_refund(db, order=order, live=live, amount=amount)
+        db.add(order)
+        db.commit()
+        db.refresh(order)
+        return RefundResult(order=order, event_id=event_id, amount=amount)
+    except Exception:
+        db.rollback()
+        raise
+
+
+def get_refund_email(db: Session, *, result: RefundResult) -> RefundEmail:
+    """Plain data for the refund email after a successful refund. Uses the
+    "event cancelled" wording when the event is cancelled."""
+    order = result.order
+    user = db.get(User, order.user_id)
+    event = db.get(Event, result.event_id)
+    return RefundEmail(
+        order_id=order.id,
+        to=user.email,
+        buyer_name=user.full_name,
+        event_id=result.event_id,
+        event_title=event.title,
+        amount=result.amount,
+        event_cancelled=event.status is EventStatus.CANCELLED,
+    )
+
+
+def get_event_order_ids(
+    db: Session, *, event_id: int, status: OrderStatus
+) -> list[int]:
+    """Ids of orders in ``status`` with any line for the event, oldest first."""
+    return list(
+        db.scalars(
+            select(Order.id)
+            .join(OrderItem, OrderItem.order_id == Order.id)
+            .join(TicketType, TicketType.id == OrderItem.ticket_type_id)
+            .where(TicketType.event_id == event_id, Order.status == status)
+            .group_by(Order.id)
+            .order_by(Order.id)
+        ).all()
+    )
+
+
+def event_has_refunds(db: Session, *, event_id: int) -> bool:
+    """Whether any ticket for the event has been refunded (cancelled)."""
+    return db.scalar(
+        select(
+            exists()
+            .where(Ticket.ticket_type_id == TicketType.id)
+            .where(
+                TicketType.event_id == event_id,
+                Ticket.status == TicketStatus.CANCELLED,
+            )
+        )
+    )

@@ -65,6 +65,35 @@ def create_checkout_session(order: Order) -> stripe.checkout.Session:
     )
 
 
+def create_refund(
+    *,
+    payment_intent_id: str,
+    amount,
+    idempotency_key: str,
+    metadata: dict[str, str],
+) -> stripe.Refund:
+    """Refund ``amount`` (major units) of a PaymentIntent back to the buyer.
+
+    ``idempotency_key`` makes a retried call return the original refund instead
+    of refunding twice.
+    """
+    if not settings.STRIPE_SECRET_KEY:
+        raise StripeNotConfiguredError("STRIPE_SECRET_KEY is not configured.")
+    return stripe.Refund.create(
+        payment_intent=payment_intent_id,
+        amount=_to_minor_units(amount),
+        metadata=metadata,
+        idempotency_key=idempotency_key,
+    )
+
+
+def expire_checkout_session(session_id: str) -> None:
+    """Expire an open Checkout Session so it can no longer be paid."""
+    if not settings.STRIPE_SECRET_KEY:
+        raise StripeNotConfiguredError("STRIPE_SECRET_KEY is not configured.")
+    stripe.checkout.Session.expire(session_id)
+
+
 def construct_event(payload: bytes, sig_header: str | None) -> stripe.Event:
     """Verify a webhook payload's signature and return the parsed event.
 

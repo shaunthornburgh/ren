@@ -173,6 +173,7 @@ class OrderStatusCounts(BaseModel):
     paid: int
     pending: int
     cancelled: int
+    refunded: int
 
 
 class EventAnalytics(BaseModel):

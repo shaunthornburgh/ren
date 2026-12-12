@@ -2,7 +2,7 @@
 
 export type UserRole = 'customer' | 'organizer' | 'admin'
 export type EventStatus = 'draft' | 'published' | 'cancelled'
-export type OrderStatus = 'pending' | 'paid' | 'cancelled'
+export type OrderStatus = 'pending' | 'paid' | 'cancelled' | 'refunded'
 export type TicketStatus = 'valid' | 'used' | 'cancelled'
 
 export interface UserRead {
@@ -137,15 +137,35 @@ export interface OrderItemRead {
   unit_price: string
 }
 
+// An event an order has tickets for (GET /my-orders only).
+export interface OrderEventRead {
+  event_id: number
+  title: string
+  start_datetime: string
+  can_refund: boolean
+}
+
 export interface OrderRead {
   id: number
   status: OrderStatus
   total_amount: string
+  refunded_amount: string
+  refunded_at: string | null
   user_id: number
   items: OrderItemRead[]
   tickets: TicketRead[]
+  // Filled in by GET /my-orders only.
+  events: OrderEventRead[]
   created_at: string
   updated_at: string
+}
+
+// POST /events/{id}/orders/{order_id}/refund and POST /orders/{id}/refund.
+export interface RefundRead {
+  order_id: number
+  event_id: number
+  amount_refunded: string
+  order_status: OrderStatus
 }
 
 export interface CheckoutSessionRead {
@@ -177,7 +197,7 @@ export interface EventAnalytics {
   ticket_types: TicketTypeAnalytics[]
   totals: { sold: number; remaining: number; checked_in: number; revenue: string }
   attendance_rate: number | null
-  orders: { paid: number; pending: number; cancelled: number }
+  orders: { paid: number; pending: number; cancelled: number; refunded: number }
 }
 
 // Payloads for creating/updating events (organizer dashboard).

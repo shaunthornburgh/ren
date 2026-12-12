@@ -1,22 +1,93 @@
+import logging
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+import stripe
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    HTTPException,
+    Query,
+    status,
+)
 from sqlalchemy.orm import Session
 
 from app import crud
+from app.core import email
+from app.core import stripe as stripe_service
 from app.crud.order import (
+    EventNotOnSaleError,
     InsufficientStockError,
     InvalidQuestionError,
     MissingRequiredAnswerError,
+    OrderNotFoundError,
+    OrderNotRefundableError,
     QuantityExceedsMaxError,
     TicketTypeNotFoundError,
 )
 from app.deps import get_current_active_user, get_db
 from app.models.order import Order
 from app.models.user import User
-from app.schemas.order import OrderCreate, OrderRead
+from app.schemas.order import (
+    OrderCreate,
+    OrderEventRead,
+    OrderRead,
+    RefundRead,
+    RefundRequest,
+)
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["orders"])
+
+
+def refund_order_for_event(
+    db: Session,
+    background_tasks: BackgroundTasks,
+    *,
+    order_id: int,
+    event_id: int,
+    self_service: bool = False,
+) -> RefundRead:
+    """Refund an order's tickets for one event and queue the buyer's email.
+
+    Shared by the host and attendee refund routes, which check who may refund
+    before calling this. Maps refund failures to HTTP errors.
+    """
+    try:
+        result = crud.order.refund_for_event(
+            db, order_id=order_id, event_id=event_id, self_service=self_service
+        )
+    except OrderNotFoundError:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Order not found."
+        )
+    except OrderNotRefundableError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+    except stripe_service.StripeNotConfiguredError:
+        logger.exception("Stripe is not configured")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Refunds are not currently available.",
+        )
+    except stripe.error.StripeError as exc:
+        logger.error(
+            "Stripe refund failed for order %s: %s", order_id, type(exc).__name__
+        )
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Could not process the refund. Please try again.",
+        )
+
+    background_tasks.add_task(
+        email.send_refund_email, crud.order.get_refund_email(db, result=result)
+    )
+    return RefundRead(
+        order_id=result.order.id,
+        event_id=event_id,
+        amount_refunded=result.amount,
+        order_status=result.order.status,
+    )
 
 
 @router.post(
@@ -48,7 +119,7 @@ def create_order(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
         )
-    except InsufficientStockError as exc:
+    except (InsufficientStockError, EventNotOnSaleError) as exc:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail=str(exc)
         )
@@ -60,10 +131,51 @@ def list_my_orders(
     current_user: Annotated[User, Depends(get_current_active_user)],
     skip: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=100)] = 100,
-) -> list[Order]:
-    """List the authenticated user's orders, newest first."""
-    return list(
-        crud.order.get_multi_by_user(
-            db, user_id=current_user.id, skip=skip, limit=limit
+) -> list[OrderRead]:
+    """List the authenticated user's orders, newest first. Signed-in user.
+
+    Each order lists the events it has tickets for and whether the buyer can
+    refund it for that event themselves.
+    """
+    orders = crud.order.get_multi_by_user(
+        db, user_id=current_user.id, skip=skip, limit=limit
+    )
+    result: list[OrderRead] = []
+    for order in orders:
+        events = {item.ticket_type.event_id: item.ticket_type.event for item in order.items}
+        read = OrderRead.model_validate(order)
+        read.events = [
+            OrderEventRead(
+                event_id=event.id,
+                title=event.title,
+                start_datetime=event.start_datetime,
+                can_refund=crud.order.self_refund_block_reason(order, event) is None,
+            )
+            for event in sorted(events.values(), key=lambda e: e.start_datetime)
+        ]
+        result.append(read)
+    return result
+
+
+@router.post("/orders/{order_id}/refund", response_model=RefundRead)
+def refund_my_order(
+    order_id: int,
+    refund_in: RefundRequest,
+    db: Annotated[Session, Depends(get_db)],
+    background_tasks: BackgroundTasks,
+    current_user: Annotated[User, Depends(get_current_active_user)],
+) -> RefundRead:
+    """Refund the caller's own order for one event, before it starts. Buyer only."""
+    order = db.get(Order, order_id)
+    if order is None or order.user_id != current_user.id:
+        # Don't leak the existence of other users' orders.
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Order not found."
         )
+    return refund_order_for_event(
+        db,
+        background_tasks,
+        order_id=order_id,
+        event_id=refund_in.event_id,
+        self_service=True,
     )

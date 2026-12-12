@@ -33,6 +33,21 @@ class OrderItemRead(BaseModel):
     unit_price: Decimal
 
 
+class OrderEventRead(BaseModel):
+    """An event an order has tickets for, as shown to the buyer."""
+
+    event_id: int
+    title: str
+    start_datetime: datetime
+    can_refund: bool
+
+
+class RefundRequest(BaseModel):
+    """Which of the order's events the buyer is refunding."""
+
+    event_id: int
+
+
 class OrderRead(BaseModel):
     """Order representation returned to clients.
 
@@ -45,11 +60,24 @@ class OrderRead(BaseModel):
     id: int
     status: OrderStatus
     total_amount: Decimal
+    refunded_amount: Decimal
+    refunded_at: datetime | None = None
     user_id: int
     items: list[OrderItemRead] = []
     tickets: list[TicketRead]
+    # Filled in by GET /my-orders only.
+    events: list[OrderEventRead] = []
     created_at: datetime
     updated_at: datetime
+
+
+class RefundRead(BaseModel):
+    """Result of refunding an order's tickets for one event."""
+
+    order_id: int
+    event_id: int
+    amount_refunded: Decimal
+    order_status: OrderStatus
 
 
 class CheckoutSessionRead(BaseModel):

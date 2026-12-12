@@ -15,35 +15,37 @@ track of the ones they hold.
 
 ## 2. Users - Who is this for?
 
-- **Organizers** (role `organizer`) - independent organizers and communities who
-  run calendars of events, sell tickets, and check guests in.
-- **Attendees** (role `customer`, the default) - people who discover events, buy
-  tickets, follow calendars, and present a QR ticket at the door.
-- **Admins** (role `admin`) - platform operators. The role exists and bypasses
-  ownership checks in the API, but has no dedicated UI yet.
+- **Any signed-in user** can host. On registration they automatically receive a personal calendar (name taken from `full_name`, never the email; slug is slugified with a `-2`, `-3`, … suffix if taken; public by default). They can create events on calendars they own.
+- **Attendees** (role `customer`, the default) - people who discover events, buy tickets, follow calendars, and present a QR ticket at the door. The same account can also host.
+- **Organizers** (role `organizer`) - the role still exists but no longer gates calendar or event creation. It is retained for any future organiser-specific features.
+- **Admins** (role `admin`) - platform operators. The role bypasses ownership checks in the API and has a dedicated admin UI (Feature 16) for managing users, roles, and events.
 
 ## 3. Features - What does the MVP need?
 
-Already shipped:
+Already shipped (1–19):
 
 - Email/password registration and login with JWT and roles
 - User profiles with avatars and public profile pages
-- Calendars (organizer-owned collections of events) with public slug pages and followers
+- Calendars with public slug pages and followers (including automatic personal calendar on registration)
 - Events with draft/published/cancelled status, images, geocoded location and map
 - Event search and discovery
 - Ticket types (price, quantity, max per order)
 - Orders with inventory reservation and Stripe Checkout payment (webhook fulfilment)
 - My Tickets with QR codes
-- Organizer dashboard for calendars and events
+- Dashboard open to every signed-in user (calendars, events, analytics on the event management page)
 - Event agenda, FAQ, registration questions, and co-hosts (manager/host roles)
 - Guest list with registration answers
-- Organizer messages to guests (email)
+- Organizer messages to guests (email) and one-time order confirmation email
 - In-app notifications and email to calendar followers on new events
 - Door check-in by QR scan, with stats
 - Light/dark theme
+- Admin area (Feature 16)
+- Organizer analytics (Feature 17)
+- Ticket emails (Feature 18)
+- Luma-style hosting: any signed-in user can host and receives a personal calendar at registration (Feature 19)
 
-Next (see `build-plan.md`): admin area, organizer analytics, ticket emails,
-refunds and cancellations.
+Next: **20. Refunds and cancellations**.  
+Remaining roadmap items 21–31 live in `build-plan.md`.
 
 ## 4. Data - What are we storing?
 
@@ -85,14 +87,18 @@ and booking; organizer tools live under `/dashboard`.
 
 ## 8. Deployment - Where and how will this ship?
 
-> TODO (confirm): no production target found in the repo. Known needs:
-> - Backend: `uvicorn app.main:app`, health check `GET /health`
-> - Frontend: `nuxt build` then `node .output/server/index.mjs` (or `nuxt generate`)
-> - PostgreSQL, persistent storage for `uploads/`
-> - Env vars: `DATABASE_URL`, `SECRET_KEY`, `ALGORITHM`, `ACCESS_TOKEN_EXPIRE_MINUTES`,
->   `FRONTEND_URL`, `BACKEND_CORS_ORIGINS`, `STRIPE_SECRET_KEY`, `STRIPE_PUBLISHABLE_KEY`,
->   `STRIPE_WEBHOOK_SECRET`, `STRIPE_CURRENCY`, `EMAIL_ENABLED`, `SMTP_*`, `EMAILS_FROM_*`,
->   `NUXT_PUBLIC_API_BASE`, `NUXT_PUBLIC_GOOGLE_MAPS_API_KEY`
+Production targets (from git history and GitHub Actions):
+
+- **Backend**: Docker image built and pushed to Amazon ECR, then deployed to AWS ECS Express via the workflow in `.github/workflows/deploy-backend.yml` (runs on push to `main` when backend files change). Region `us-west-2`, service `ren-backend`.
+- **Frontend**: Deployed to AWS Amplify.
+- **Database**: PostgreSQL (production instance separate from the local Docker Compose Postgres).
+- **Persistent storage**: required for `uploads/` (avatars and event images).
+
+Known runtime needs:
+
+- Backend: `uvicorn app.main:app`, health check `GET /health`
+- Frontend: `nuxt build` then `node .output/server/index.mjs` (or `nuxt generate`)
+- Env vars: `DATABASE_URL`, `SECRET_KEY`, `ALGORITHM`, `ACCESS_TOKEN_EXPIRE_MINUTES`, `FRONTEND_URL`, `BACKEND_CORS_ORIGINS`, `STRIPE_SECRET_KEY`, `STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_CURRENCY`, `EMAIL_ENABLED`, `SMTP_*`, `EMAILS_FROM_*`, `NUXT_PUBLIC_API_BASE`, `NUXT_PUBLIC_GOOGLE_MAPS_API_KEY`
 
 ## 9. Usage model and constraints (optional)
 

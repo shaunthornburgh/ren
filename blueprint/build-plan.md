@@ -28,7 +28,7 @@ Do not renumber completed features; their archived specs refer to those IDs.
 - [x] 17. **Organizer analytics** - sales, revenue, and attendance reporting on the dashboard
 - [x] 18. **Ticket emails** - email order confirmation with QR tickets after payment
 - [x] 19. **Luma-style hosting** - auto-create personal calendar on register; remove ORGANIZER role gate from calendar and event creation so any authenticated user can host
-- [ ] 20. **Refunds and cancellations** - refund paid orders via Stripe and handle event cancellation for ticket holders
+- [x] 20. **Refunds and cancellations** - refund paid orders via Stripe and handle event cancellation for ticket holders
 - [ ] 21. **Forgot password** - password reset flow via email
 - [ ] 22. **Discount codes** - organizer-created promo codes that reduce ticket price at checkout
 - [ ] 23. **Waitlist** - allow attendees to join a waitlist when an event or ticket type is sold out

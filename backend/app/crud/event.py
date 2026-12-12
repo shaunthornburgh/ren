@@ -44,8 +44,9 @@ def _ticket_type_stats(
     """Per-ticket-type sales figures, keyed by ticket type id.
 
     ``sold`` counts valid or used tickets, ``checked_in`` counts used ones, and
-    ``revenue`` is the price actually paid (quantity x unit price on paid
-    orders), so later price edits don't rewrite past revenue. Types with no
+    ``revenue`` is the price actually paid for live tickets (their order
+    line's unit price, on paid orders), so later price edits don't rewrite past
+    revenue and refunds drop out. Types with no
     activity are present with zeros.
     """
     stats: dict[int, TicketTypeStats] = {
@@ -70,17 +71,22 @@ def _ticket_type_stats(
         stats[type_id]["sold"] = sold
         stats[type_id]["checked_in"] = checked_in
 
+    # One row per live ticket, priced at its order line's unit price, so
+    # refunded tickets drop out even when the rest of the order stays paid.
     revenue_rows = db.execute(
-        select(
-            OrderItem.ticket_type_id,
-            func.sum(OrderItem.quantity * OrderItem.unit_price),
+        select(Ticket.ticket_type_id, func.sum(OrderItem.unit_price))
+        .join(Order, Order.id == Ticket.order_id)
+        .join(
+            OrderItem,
+            (OrderItem.order_id == Ticket.order_id)
+            & (OrderItem.ticket_type_id == Ticket.ticket_type_id),
         )
-        .join(Order, Order.id == OrderItem.order_id)
         .where(
-            OrderItem.ticket_type_id.in_(ticket_type_ids),
+            Ticket.ticket_type_id.in_(ticket_type_ids),
+            Ticket.status != TicketStatus.CANCELLED,
             Order.status == OrderStatus.PAID,
         )
-        .group_by(OrderItem.ticket_type_id)
+        .group_by(Ticket.ticket_type_id)
     ).all()
     for type_id, revenue in revenue_rows:
         stats[type_id]["revenue"] = Decimal(revenue or 0)
@@ -91,6 +97,18 @@ def _ticket_type_stats(
 def get(db: Session, *, id: int) -> Event | None:
     """Fetch an event by primary key."""
     return db.get(Event, id)
+
+
+def lock_status(db: Session, *, id: int, for_update: bool = False) -> EventStatus | None:
+    """Lock an event row and return its current status.
+
+    A shared lock (the default) lets the cancellation job hold the status
+    steady while it settles one order; ``for_update`` takes the exclusive lock
+    a status change needs. Either lock lasts until the transaction ends.
+    """
+    stmt = select(Event.status).where(Event.id == id)
+    stmt = stmt.with_for_update() if for_update else stmt.with_for_update(read=True)
+    return db.scalar(stmt)
 
 
 def get_multi(
@@ -226,6 +244,7 @@ def get_analytics(db: Session, *, event: Event) -> EventAnalytics:
             paid=orders[OrderStatus.PAID],
             pending=orders[OrderStatus.PENDING],
             cancelled=orders[OrderStatus.CANCELLED],
+            refunded=orders[OrderStatus.REFUNDED],
         ),
     )
 

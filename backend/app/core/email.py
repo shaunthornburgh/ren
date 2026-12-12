@@ -72,6 +72,23 @@ class OrderConfirmationEmail:
     events: list[ConfirmationEvent]
 
 
+@dataclass
+class RefundEmail:
+    """Everything needed to tell a buyer their order was refunded.
+
+    ``event_cancelled`` switches to the "event has been cancelled" wording.
+    Plain data (no ORM objects) so it can be handed to a background task.
+    """
+
+    order_id: int
+    to: str
+    buyer_name: str | None
+    event_id: int
+    event_title: str
+    amount: Decimal
+    event_cancelled: bool = False
+
+
 def _text_body(msg: EmailMessage) -> str:
     """Return the plain-text part of a message (multipart-safe)."""
     if msg.is_multipart():
@@ -330,6 +347,65 @@ def send_order_confirmation(data: OrderConfirmationEmail) -> None:
     sent = _deliver(msg)
     logger.info(
         "[email] order-confirmation for order %s: %s.",
+        data.order_id,
+        "delivered" if sent else "failed",
+    )
+
+
+def build_refund_email(data: RefundEmail) -> EmailMessage:
+    """Compose the refund (or event-cancelled refund) email."""
+    esc = html_lib.escape
+    title = " ".join(data.event_title.split())
+    amount = f"{data.amount:.2f} {settings.STRIPE_CURRENCY.upper()}"
+    greeting = f"Hi {data.buyer_name}," if data.buyer_name else "Hi,"
+    my_tickets_url = f"{settings.FRONTEND_URL}/my-tickets"
+
+    if data.event_cancelled:
+        subject = f"{title} has been cancelled"
+        lead = f"{title} has been cancelled, so your tickets are no longer valid."
+    else:
+        subject = f"Refund for {title}"
+        lead = f"Your tickets for {title} (order #{data.order_id}) have been refunded and are no longer valid."
+    if data.amount > 0:
+        money = (
+            f"We've refunded {amount} to your original payment method. "
+            "It can take 5-10 business days to appear."
+        )
+    else:
+        money = "There was nothing to refund, as these tickets were free."
+
+    text = "\n".join([greeting, "", lead, "", money, "", f"Your tickets: {my_tickets_url}"]) + "\n"
+    html = (
+        f"<p>{esc(greeting)}</p>"
+        f"<p>{esc(lead)}</p>"
+        f"<p>{esc(money)}</p>"
+        f'<p><a href="{my_tickets_url}" '
+        'style="display:inline-block;padding:10px 18px;background:#7c3aed;'
+        'color:#fff;border-radius:9999px;text-decoration:none">My tickets</a></p>'
+    )
+
+    msg = EmailMessage()
+    msg["From"] = f"{settings.EMAILS_FROM_NAME} <{settings.EMAILS_FROM_EMAIL}>"
+    msg["To"] = data.to
+    msg["Subject"] = subject
+    msg.set_content(text)
+    msg.add_alternative(html, subtype="html")
+    return msg
+
+
+def send_refund_email(data: RefundEmail) -> None:
+    """Email the buyer about a refund. Designed to run in a background task.
+
+    Never raises: a failure to build or send is logged and dropped.
+    """
+    try:
+        msg = build_refund_email(data)
+    except Exception:  # noqa: BLE001 - best-effort; log and move on.
+        logger.exception("[email] Could not build refund email for order %s", data.order_id)
+        return
+    sent = _deliver(msg)
+    logger.info(
+        "[email] refund for order %s: %s.",
         data.order_id,
         "delivered" if sent else "failed",
     )

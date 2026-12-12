@@ -114,7 +114,7 @@ const errorDetail = computed(
       <!-- orders -->
       <div>
         <h3 class="font-semibold">Orders</h3>
-        <dl class="grid grid-cols-3 gap-3 mt-3 sm:w-96">
+        <dl class="grid grid-cols-2 gap-3 mt-3 sm:grid-cols-4 sm:w-[32rem]">
           <div>
             <dt class="text-xs font-medium text-gray-500">Paid</dt>
             <dd class="font-bold">{{ data.orders.paid }}</dd>
@@ -126,6 +126,10 @@ const errorDetail = computed(
           <div>
             <dt class="text-xs font-medium text-gray-500">Cancelled</dt>
             <dd class="font-bold">{{ data.orders.cancelled }}</dd>
+          </div>
+          <div>
+            <dt class="text-xs font-medium text-gray-500">Refunded</dt>
+            <dd class="font-bold">{{ data.orders.refunded }}</dd>
           </div>
         </dl>
       </div>

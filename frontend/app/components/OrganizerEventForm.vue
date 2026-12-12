@@ -342,6 +342,14 @@ function onSubmit() {
     }
   }
 
+  if (
+    form.status === 'cancelled'
+    && props.event?.status !== 'cancelled'
+    && !confirm('Cancel this event? Every paid order will be refunded and ticket holders emailed. Once anyone is refunded, the event can\'t be reinstated.')
+  ) {
+    return
+  }
+
   pendingSave.value = true
   emit('submit', {
     title: form.title.trim(),

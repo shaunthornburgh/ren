@@ -1,5 +1,7 @@
+import logging
 from typing import Annotated
 
+import stripe
 from fastapi import (
     APIRouter,
     BackgroundTasks,
@@ -13,8 +15,11 @@ from fastapi import (
 from sqlalchemy.orm import Session
 
 from app import crud
+from app.api.v1.orders import refund_order_for_event
 from app.core import email
+from app.core import stripe as stripe_service
 from app.core.config import settings
+from app.core.database import SessionLocal
 from app.core.uploads import remove_local_upload, save_image_upload
 from app.deps import (
     get_current_active_user,
@@ -23,6 +28,7 @@ from app.deps import (
     load_manageable_event,
 )
 from app.models.event import Event, EventStatus
+from app.models.order import OrderStatus
 from app.models.user import User, UserRole
 from app.schemas.event import (
     EventAnalytics,
@@ -33,7 +39,10 @@ from app.schemas.event import (
     validate_location,
 )
 from app.schemas.guest import GuestRead, GuestTicketLine
+from app.schemas.order import RefundRead
 from app.schemas.registration_question import RegistrationAnswerRead
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/events", tags=["events"])
 
@@ -126,6 +135,105 @@ def _notify_followers(
     batch = crud.notification.notify_new_event(db, event=event)
     if batch is not None and batch.recipient_emails:
         background_tasks.add_task(email.send_new_event_emails, batch)
+
+
+def _still_cancelled(db: Session, event_id: int) -> bool:
+    """Share-lock the event and check it is still cancelled. The lock lasts
+    until the caller's next commit or rollback, so a reinstatement waits for
+    the order being settled (and then sees its refund) or wins first (and the
+    job stops here)."""
+    if crud.event.lock_status(db, id=event_id) is EventStatus.CANCELLED:
+        return True
+    db.rollback()
+    logger.info("Event %s is no longer cancelled; stopping its refunds.", event_id)
+    return False
+
+
+def _release_pending_orders(db: Session, event_id: int) -> bool:
+    """Expire each pending order's Checkout Session and release it.
+
+    The order is locked (as the checkout endpoint locks it) before its session
+    id is read, and stays locked through the expire call and the release. If a
+    session can't be expired it may still be paid, so the order is left
+    pending for the webhook. Returns False if the event was reinstated.
+    """
+    for order_id in crud.order.get_event_order_ids(
+        db, event_id=event_id, status=OrderStatus.PENDING
+    ):
+        try:
+            if not _still_cancelled(db, event_id):
+                return False
+            order = crud.order.lock_pending(db, id=order_id)
+            if order is None or order.status is not OrderStatus.PENDING:
+                db.rollback()
+                continue
+            if order.stripe_session_id:
+                try:
+                    stripe_service.expire_checkout_session(order.stripe_session_id)
+                except (stripe_service.StripeNotConfiguredError, stripe.error.StripeError) as exc:
+                    logger.warning(
+                        "Could not expire checkout for order %s: %s",
+                        order_id,
+                        type(exc).__name__,
+                    )
+                    db.rollback()  # end the transaction, freeing the locks
+                    continue
+            crud.order.release(db, order_id=order_id)
+        except Exception as exc:  # noqa: BLE001 - keep going with the rest.
+            db.rollback()
+            logger.error(
+                "Could not release order %s of cancelled event %s: %s",
+                order_id,
+                event_id,
+                type(exc).__name__,
+            )
+    return True
+
+
+def _refund_paid_orders(db: Session, event_id: int) -> None:
+    """Refund each paid order for the event and email its buyer. A failed
+    refund leaves the order paid for the host to retry from the guest list."""
+    refunded = failed = 0
+    for order_id in crud.order.get_event_order_ids(
+        db, event_id=event_id, status=OrderStatus.PAID
+    ):
+        if not _still_cancelled(db, event_id):
+            break
+        try:
+            result = crud.order.refund_for_event(
+                db, order_id=order_id, event_id=event_id
+            )
+        except crud.order.AlreadyRefundedError:
+            continue
+        except Exception as exc:  # noqa: BLE001 - keep going; host can retry.
+            failed += 1
+            logger.error(
+                "Refund failed for order %s of cancelled event %s: %s",
+                order_id,
+                event_id,
+                type(exc).__name__,
+            )
+            continue
+        refunded += 1
+        email.send_refund_email(crud.order.get_refund_email(db, result=result))
+    logger.info(
+        "Cancelled event %s: %d order(s) refunded, %d failed.",
+        event_id,
+        refunded,
+        failed,
+    )
+
+
+def _settle_cancelled_event(event_id: int) -> None:
+    """Background job after an event is cancelled: close its open checkouts,
+    then refund every paid order for it and email each buyer.
+
+    Each order is handled on its own (failures are logged by order id and
+    error type only), and the job stops if the event is reinstated.
+    """
+    with SessionLocal() as db:
+        if _release_pending_orders(db, event_id):
+            _refund_paid_orders(db, event_id)
 
 
 @router.post(
@@ -305,7 +413,7 @@ def list_event_guests(
         guests.append(
             GuestRead(
                 order_id=order.id,
-                status=order.status,
+                status=crud.order.status_for_event(order, event_id),
                 created_at=order.created_at,
                 email=order.user.email,
                 full_name=order.user.full_name,
@@ -315,6 +423,23 @@ def list_event_guests(
             )
         )
     return guests
+
+
+@router.post(
+    "/{event_id}/orders/{order_id}/refund", response_model=RefundRead
+)
+def refund_guest_order(
+    event_id: int,
+    order_id: int,
+    db: Annotated[Session, Depends(get_db)],
+    background_tasks: BackgroundTasks,
+    current_user: Annotated[User, Depends(get_current_active_user)],
+) -> RefundRead:
+    """Refund a guest's order for this event. Event managers (or admin) only."""
+    _get_owned_event(event_id, db, current_user)
+    return refund_order_for_event(
+        db, background_tasks, order_id=order_id, event_id=event_id
+    )
 
 
 @router.put("/{event_id}", response_model=EventRead)
@@ -328,7 +453,9 @@ def update_event(
     """Update an event. Owner (or admin) only.
 
     When an event first transitions to *published*, its calendar's followers
-    are notified (in-app + email).
+    are notified (in-app + email). Moving it to *cancelled* refunds every paid
+    order and emails the buyers (in the background); once anyone has been
+    refunded it can't leave *cancelled*.
     """
     event = _get_owned_event(event_id, db, current_user)
 
@@ -346,9 +473,27 @@ def update_event(
 
     _apply_location_update(event, event_in)
 
+    was_cancelled = event.status is EventStatus.CANCELLED
+    if (
+        was_cancelled
+        and event_in.status is not None
+        and event_in.status is not EventStatus.CANCELLED
+        # Lock first so the cancellation job can't refund between this check
+        # and the status change (it share-locks the event per order).
+        and crud.event.lock_status(db, id=event.id, for_update=True)
+        is EventStatus.CANCELLED
+        and crud.order.event_has_refunds(db, event_id=event.id)
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Ticket holders have been refunded, so this event can't be reinstated.",
+        )
+
     was_published = event.status is EventStatus.PUBLISHED
     event = crud.event.update(db, db_obj=event, obj_in=event_in)
 
     if not was_published and event.status is EventStatus.PUBLISHED:
         _notify_followers(db, event, background_tasks)
+    if not was_cancelled and event.status is EventStatus.CANCELLED:
+        background_tasks.add_task(_settle_cancelled_event, event.id)
     return event

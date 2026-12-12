@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { CheckoutSessionRead, OrderRead } from '~/types/api'
+import type { CheckoutSessionRead, OrderEventRead, OrderRead, RefundRead } from '~/types/api'
 
 definePageMeta({ middleware: 'auth' })
 
@@ -37,10 +37,33 @@ const statusStyles: Record<string, string> = {
   paid: 'bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300',
   pending: 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900 dark:text-yellow-300',
   cancelled: 'bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-300',
+  refunded: 'bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300',
 }
 
 const busyOrderId = ref<number | null>(null)
 const actionError = ref('')
+
+const announcement = ref('')
+
+async function refund(order: OrderRead, ev: OrderEventRead) {
+  if (!confirm(`Refund your tickets for “${ev.title}”? They'll be cancelled and the money returned to your original payment method.`)) return
+  actionError.value = ''
+  announcement.value = ''
+  busyOrderId.value = order.id
+  try {
+    await apiFetch<RefundRead>(`/orders/${order.id}/refund`, {
+      method: 'POST',
+      body: { event_id: ev.event_id },
+    })
+    announcement.value = `Your tickets for ${ev.title} have been refunded.`
+    await refresh()
+  } catch (e: any) {
+    actionError.value =
+      e?.data?.detail?.toString() || 'Could not refund this order. Please try again later.'
+  } finally {
+    busyOrderId.value = null
+  }
+}
 
 async function completePayment(order: OrderRead) {
   actionError.value = ''
@@ -108,7 +131,8 @@ async function completePayment(order: OrderRead) {
         <button type="button" class="text-sm underline shrink-0" @click="dismissCheckoutStatus">Dismiss</button>
       </div>
 
-      <p v-if="actionError" class="mt-4 text-sm text-red-500">{{ actionError }}</p>
+      <p class="sr-only" aria-live="polite">{{ announcement }}</p>
+      <p v-if="actionError" role="alert" class="mt-4 text-sm text-red-500">{{ actionError }}</p>
 
       <div v-if="pending" class="mt-8 text-gray-500">Loading your orders…</div>
 
@@ -142,6 +166,9 @@ async function completePayment(order: OrderRead) {
             <div class="text-right">
               <div class="text-sm text-gray-400">Total</div>
               <div class="text-xl font-bold">{{ formatPrice(order.total_amount) }}</div>
+              <div v-if="Number(order.refunded_amount) > 0" class="text-sm text-blue-600 dark:text-blue-400">
+                Refunded {{ formatPrice(order.refunded_amount) }}
+              </div>
             </div>
           </div>
 
@@ -195,6 +222,25 @@ async function completePayment(order: OrderRead) {
               </div>
             </div>
             <p class="mt-3 text-xs text-gray-400">Show a QR code at the door to check in — one per guest.</p>
+          </div>
+
+          <!-- self-service refunds, per event, until it starts -->
+          <div
+            v-for="ev in order.events.filter((e) => e.can_refund)"
+            :key="ev.event_id"
+            class="flex flex-col gap-3 mt-5 sm:flex-row sm:items-center"
+          >
+            <p class="flex-1 text-sm text-gray-500">
+              Can't make {{ ev.title }}? You can refund these tickets until it starts on {{ formatDateTime(ev.start_datetime) }}.
+            </p>
+            <button
+              type="button"
+              class="px-5 py-2.5 font-semibold text-red-600 transition duration-200 border border-red-200 rounded-full disabled:opacity-50 hover:bg-red-50 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-900/30"
+              :disabled="busyOrderId === order.id"
+              @click="refund(order, ev)"
+            >
+              {{ busyOrderId === order.id ? 'Refunding…' : 'Refund tickets' }}
+            </button>
           </div>
 
           <!-- pending: prompt to pay -->

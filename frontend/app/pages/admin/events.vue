@@ -69,7 +69,7 @@ async function onStatusChange(ev: AdminEventRead, event: Event) {
   // Keep the select showing the saved value until the API confirms.
   select.value = ev.status
   if (status === ev.status) return
-  if (status === 'cancelled' && !confirm(`Cancel “${ev.title}”? It will be hidden from public listings.`)) {
+  if (status === 'cancelled' && !confirm(`Cancel “${ev.title}”? It will be hidden from public listings, every paid order will be refunded, and ticket holders emailed. Once anyone is refunded, it can't be reinstated.`)) {
     return
   }
 
