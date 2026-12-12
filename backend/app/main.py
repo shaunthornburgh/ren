@@ -13,6 +13,7 @@ from app.api.v1 import (
     auth,
     calendars,
     check_in,
+    discounts,
     events,
     faq,
     hosts,
@@ -89,6 +90,7 @@ app.include_router(auth.router, prefix=settings.API_V1_PREFIX)
 app.include_router(agenda.router, prefix=settings.API_V1_PREFIX)
 app.include_router(calendars.router, prefix=settings.API_V1_PREFIX)
 app.include_router(events.router, prefix=settings.API_V1_PREFIX)
+app.include_router(discounts.router, prefix=settings.API_V1_PREFIX)
 app.include_router(faq.router, prefix=settings.API_V1_PREFIX)
 app.include_router(hosts.router, prefix=settings.API_V1_PREFIX)
 app.include_router(messages.router, prefix=settings.API_V1_PREFIX)

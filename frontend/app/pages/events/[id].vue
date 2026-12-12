@@ -2,6 +2,7 @@
 import type {
   AgendaItemRead,
   CheckoutSessionRead,
+  DiscountCheckRead,
   EventAccessRead,
   EventRead,
   FaqItemRead,
@@ -103,13 +104,83 @@ const image = computed(
   () => data.value?.event.image_url || EVENT_PLACEHOLDER,
 )
 
-const total = computed(() => {
-  const types = data.value?.ticketTypes ?? []
-  return types.reduce(
-    (sum, t) => sum + (quantities[t.id] ?? 0) * parseFloat(t.price),
+// ---- discount code ----
+// The server prices the order; this preview mirrors its per-ticket rule in
+// whole pence (percent rounds half-up, never below £0).
+const codeInput = ref('')
+const codeInputEl = ref<HTMLInputElement | null>(null)
+const appliedCode = ref<DiscountCheckRead | null>(null)
+const codeError = ref('')
+const codeChecking = ref(false)
+
+watch(codeInput, () => { codeError.value = '' })
+
+function unitPence(price: string): number {
+  const pence = Math.round(parseFloat(price) * 100)
+  const code = appliedCode.value
+  if (!code) return pence
+  const amount = parseFloat(code.amount)
+  if (code.kind === 'percent') return Math.max(0, Math.round((pence * (100 - amount)) / 100))
+  return Math.max(0, pence - Math.round(amount * 100))
+}
+
+async function applyCode() {
+  codeError.value = ''
+  if (!isAuthenticated.value) {
+    router.push({ path: '/login', query: { redirect: route.fullPath } })
+    return
+  }
+  const code = codeInput.value.trim()
+  if (!code) {
+    codeError.value = 'Enter a discount code.'
+    codeInputEl.value?.focus()
+    return
+  }
+  codeChecking.value = true
+  try {
+    appliedCode.value = await apiFetch<DiscountCheckRead>(
+      `/events/${eventId}/discount-codes/check`,
+      { method: 'POST', body: { code } },
+    )
+  } catch (e: any) {
+    codeError.value =
+      typeof e?.data?.detail === 'string'
+        ? e.data.detail
+        : 'Could not check that code. Please try again.'
+    codeInputEl.value?.focus()
+  } finally {
+    codeChecking.value = false
+  }
+}
+
+function removeCode() {
+  appliedCode.value = null
+  codeInput.value = ''
+  codeError.value = ''
+}
+
+function describeCode(code: DiscountCheckRead): string {
+  return code.kind === 'percent'
+    ? `${Number(code.amount)}% off each ticket`
+    : `${formatPrice(code.amount)} off each ticket`
+}
+
+const subtotalPence = computed(() =>
+  (data.value?.ticketTypes ?? []).reduce(
+    (sum, t) => sum + (quantities[t.id] ?? 0) * Math.round(parseFloat(t.price) * 100),
     0,
-  )
-})
+  ),
+)
+
+const totalPence = computed(() =>
+  (data.value?.ticketTypes ?? []).reduce(
+    (sum, t) => sum + (quantities[t.id] ?? 0) * unitPence(t.price),
+    0,
+  ),
+)
+
+const total = computed(() => totalPence.value / 100)
+const discountTotal = computed(() => (subtotalPence.value - totalPence.value) / 100)
 
 const totalCount = computed(() =>
   Object.values(quantities).reduce((a, b) => a + b, 0),
@@ -153,8 +224,18 @@ async function buy() {
     // 1) Create a pending order (reserves inventory).
     const order = await apiFetch<OrderRead>('/orders', {
       method: 'POST',
-      body: { items, answers: answersPayload },
+      body: {
+        items,
+        answers: answersPayload,
+        discount_code: appliedCode.value?.code ?? null,
+      },
     })
+
+    // Nothing to pay: the tickets were issued straight away.
+    if (order.status === 'paid') {
+      await router.push({ path: '/my-tickets', query: { booked: '1' } })
+      return
+    }
 
     // 2) Create a Stripe Checkout Session and redirect to it.
     try {
@@ -386,6 +467,54 @@ async function buy() {
                     :placeholder="q.field_type === 'url' ? 'https://…' : ''"
                     class="w-full h-11 px-3 border rounded-lg border-gray-200 focus:outline-none focus:ring-2 focus:border-purple-600 dark:bg-gray-900 dark:border-gray-700"
                   />
+                </div>
+              </div>
+
+              <!-- discount code -->
+              <div class="space-y-1.5">
+                <div v-if="appliedCode" class="flex items-center justify-between gap-3">
+                  <p class="text-sm" role="status">
+                    <span class="font-mono font-semibold">{{ appliedCode.code }}</span> applied:
+                    {{ describeCode(appliedCode) }}
+                  </p>
+                  <button
+                    type="button"
+                    class="text-sm font-semibold text-purple-600 underline dark:text-purple-400"
+                    @click="removeCode"
+                  >Remove</button>
+                </div>
+                <form v-else novalidate class="space-y-1.5" @submit.prevent="applyCode">
+                  <label for="discount-code" class="text-sm font-medium">Have a discount code?</label>
+                  <div class="flex gap-2">
+                    <input
+                      id="discount-code"
+                      ref="codeInputEl"
+                      v-model="codeInput"
+                      type="text"
+                      maxlength="40"
+                      autocomplete="off"
+                      :aria-invalid="codeError ? 'true' : undefined"
+                      :aria-describedby="codeError ? 'discount-code-error' : undefined"
+                      class="w-full h-11 px-3 uppercase border rounded-lg border-gray-200 focus:outline-none focus:ring-2 focus:border-purple-600 dark:bg-gray-900 dark:border-gray-700"
+                    />
+                    <button
+                      type="submit"
+                      class="px-5 font-semibold transition duration-200 border rounded-full shrink-0 hover:bg-gray-200 dark:border-gray-600 dark:hover:bg-gray-700 disabled:opacity-50"
+                      :disabled="codeChecking"
+                    >{{ codeChecking ? 'Checking…' : 'Apply' }}</button>
+                  </div>
+                  <p v-if="codeError" id="discount-code-error" role="alert" class="text-sm text-red-500">{{ codeError }}</p>
+                </form>
+              </div>
+
+              <div v-if="appliedCode && discountTotal > 0" class="space-y-1 text-sm text-gray-500">
+                <div class="flex items-center justify-between">
+                  <span>Subtotal</span>
+                  <span>{{ formatPrice(subtotalPence / 100) }}</span>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span>Discount</span>
+                  <span>−{{ formatPrice(discountTotal) }}</span>
                 </div>
               </div>
 

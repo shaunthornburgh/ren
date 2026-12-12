@@ -167,6 +167,9 @@ async function updateEvent(payload: EventCreate) {
           <div v-show="activeTab === 'registration'" class="space-y-12">
             <TicketTypeManager :event-id="eventId" />
             <div class="pt-10 border-t dark:border-gray-800">
+              <DiscountCodeManager :event-id="eventId" />
+            </div>
+            <div class="pt-10 border-t dark:border-gray-800">
               <QuestionManager :event-id="eventId" />
             </div>
           </div>

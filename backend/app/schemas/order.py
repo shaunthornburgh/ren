@@ -1,9 +1,10 @@
 from datetime import datetime
 from decimal import Decimal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.models.order import OrderStatus
+from app.schemas.discount_code import normalize_code
 from app.schemas.registration_question import RegistrationAnswerInput
 from app.schemas.ticket import TicketRead
 
@@ -20,6 +21,14 @@ class OrderCreate(BaseModel):
 
     items: list[OrderItemCreate] = Field(min_length=1)
     answers: list[RegistrationAnswerInput] = []
+    discount_code: str | None = Field(default=None, max_length=40)
+
+    @field_validator("discount_code", mode="before")
+    @classmethod
+    def _normalize_code(cls, value: object) -> object:
+        if isinstance(value, str):
+            return normalize_code(value) or None
+        return value
 
 
 class OrderItemRead(BaseModel):
@@ -62,6 +71,8 @@ class OrderRead(BaseModel):
     total_amount: Decimal
     refunded_amount: Decimal
     refunded_at: datetime | None = None
+    discount_code: str | None = None
+    discount_amount: Decimal
     user_id: int
     items: list[OrderItemRead] = []
     tickets: list[TicketRead]

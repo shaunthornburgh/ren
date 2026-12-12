@@ -151,6 +151,8 @@ export interface OrderRead {
   total_amount: string
   refunded_amount: string
   refunded_at: string | null
+  discount_code: string | null
+  discount_amount: string
   user_id: number
   items: OrderItemRead[]
   tickets: TicketRead[]
@@ -226,6 +228,43 @@ export interface TicketTypeCreate {
   max_per_order?: number
 }
 export type TicketTypeUpdate = Partial<TicketTypeCreate>
+
+// ---- Discount codes ----
+
+export type DiscountKind = 'percent' | 'fixed'
+
+export interface DiscountCodeRead {
+  id: number
+  code: string
+  kind: DiscountKind
+  amount: string // percent: whole number; fixed: pounds off each ticket
+  max_uses: number | null
+  uses_count: number
+  expires_at: string | null
+  is_active: boolean
+  created_at: string
+}
+
+export interface DiscountCodeCreate {
+  code: string
+  kind: DiscountKind
+  amount: string
+  max_uses?: number | null
+  expires_at?: string | null
+}
+
+export interface DiscountCodeUpdate {
+  max_uses?: number | null
+  expires_at?: string | null
+  is_active?: boolean
+}
+
+// The terms of a valid code, returned by the booking box's Apply check.
+export interface DiscountCheckRead {
+  code: string
+  kind: DiscountKind
+  amount: string
+}
 
 // A single line in a purchase request.
 export interface OrderItemCreate {

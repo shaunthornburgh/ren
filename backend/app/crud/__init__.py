@@ -1,6 +1,7 @@
 from app.crud import (
     agenda_item,
     calendar,
+    discount_code,
     event,
     event_host,
     event_message,
@@ -16,6 +17,7 @@ from app.crud import (
 __all__ = [
     "agenda_item",
     "calendar",
+    "discount_code",
     "event",
     "event_host",
     "event_message",

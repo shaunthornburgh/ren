@@ -21,6 +21,8 @@ const checkoutStatus = computed(() => {
   return status === 'success' || status === 'cancelled' ? status : null
 })
 const checkoutOrderId = computed(() => route.query.order_id ?? null)
+// A free order (nothing to pay) comes straight here with ?booked=1.
+const freeBooking = computed(() => route.query.booked === '1')
 
 // The order status only flips to "paid" once Stripe's webhook lands, which may
 // arrive a moment after the redirect — refresh so the paid order shows up.
@@ -117,6 +119,19 @@ async function completePayment(order: OrderRead) {
       </div>
 
       <div
+        v-else-if="freeBooking"
+        role="status"
+        class="flex items-start gap-3 p-4 mt-6 text-green-800 border border-green-200 rounded-xl bg-green-50 dark:bg-green-900/30 dark:text-green-200 dark:border-green-800"
+      >
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 mt-0.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+        <div class="flex-1">
+          <p class="font-semibold">You're booked in</p>
+          <p class="text-sm">There was nothing to pay. Your tickets are below, and we've emailed you a confirmation.</p>
+        </div>
+        <button type="button" class="text-sm underline shrink-0" @click="dismissCheckoutStatus">Dismiss</button>
+      </div>
+
+      <div
         v-else-if="checkoutStatus === 'cancelled'"
         class="flex items-start gap-3 p-4 mt-6 text-yellow-800 border border-yellow-200 rounded-xl bg-yellow-50 dark:bg-yellow-900/30 dark:text-yellow-200 dark:border-yellow-800"
       >
@@ -185,6 +200,13 @@ async function completePayment(order: OrderRead) {
                 {{ item.quantity }} × ticket ({{ formatPrice(item.unit_price) }} each)
               </span>
               <span class="font-medium">{{ formatPrice(Number(item.unit_price) * item.quantity) }}</span>
+            </div>
+            <div
+              v-if="order.discount_code && Number(order.discount_amount) > 0"
+              class="flex items-center justify-between text-sm text-purple-600 dark:text-purple-400"
+            >
+              <span>Includes discount <span class="font-mono">{{ order.discount_code }}</span></span>
+              <span>You saved {{ formatPrice(order.discount_amount) }}</span>
             </div>
           </div>
 

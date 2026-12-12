@@ -1,6 +1,6 @@
 import logging
 from collections import Counter, defaultdict
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from decimal import Decimal
@@ -9,12 +9,15 @@ from sqlalchemy import exists, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core import stripe as stripe_service
+from app.crud import discount_code as discount_crud
+from app.crud.discount_code import InvalidDiscountCodeError
 from app.core.email import (
     ConfirmationEvent,
     ConfirmationTicket,
     OrderConfirmationEmail,
     RefundEmail,
 )
+from app.models.discount_code import DiscountCode
 from app.models.event import Event, EventStatus
 from app.models.order import Order, OrderStatus
 from app.models.order_item import OrderItem
@@ -52,6 +55,14 @@ class MissingRequiredAnswerError(OrderError):
 
 class InvalidQuestionError(OrderError):
     """An answer references a question that doesn't belong to this order."""
+
+
+class BelowCardMinimumError(OrderError):
+    """The order costs something, but less than Stripe can charge."""
+
+
+# Stripe's smallest charge in GBP.
+CARD_MINIMUM = Decimal("0.30")
 
 
 class EventNotOnSaleError(OrderError):
@@ -201,6 +212,7 @@ def get_multi_by_user(
             .selectinload(OrderItem.ticket_type)
             .selectinload(TicketType.event),
             selectinload(Order.tickets).selectinload(Ticket.ticket_type),
+            selectinload(Order.discount),
         )
         .order_by(Order.created_at.desc())
         .offset(skip)
@@ -258,13 +270,15 @@ def get_event_recipient_emails(
 
 
 def create(db: Session, *, obj_in: OrderCreate, user_id: int) -> Order:
-    """Place a PENDING order, reserving inventory.
+    """Place an order, reserving inventory.
 
     Locks the requested ticket types, validates availability and per-order
-    limits, decrements stock to reserve it, and records the purchased lines as
-    OrderItems. No tickets are issued yet — that happens once Stripe confirms
-    payment (see :func:`fulfill`). The whole thing commits as a single
-    transaction; any failure rolls back cleanly, leaving inventory untouched.
+    limits, decrements stock to reserve it, applies any discount code (taking
+    one of its uses), and records the purchased lines at the price charged.
+    A paid order normally stays PENDING until Stripe confirms payment (see
+    :func:`fulfill`); an order that costs nothing is PAID with its tickets
+    issued straight away. The whole thing commits as a single transaction;
+    any failure rolls back cleanly, leaving inventory and code uses untouched.
     """
     # Aggregate quantities so duplicate lines can't dodge stock/limit checks.
     wanted: dict[int, int] = defaultdict(int)
@@ -284,40 +298,16 @@ def create(db: Session, *, obj_in: OrderCreate, user_id: int) -> Order:
         ticket_types = {tt.id: tt for tt in db.scalars(stmt).all()}
 
         order = Order(user_id=user_id, status=OrderStatus.PENDING)
-        total = 0
 
-        for ticket_type_id, quantity in sorted(wanted.items()):
-            ticket_type = ticket_types.get(ticket_type_id)
-            if ticket_type is None:
-                raise TicketTypeNotFoundError(
-                    f"Ticket type {ticket_type_id} not found."
-                )
-            if ticket_type.event.status is EventStatus.CANCELLED:
-                raise EventNotOnSaleError(
-                    f"'{ticket_type.event.title}' has been cancelled."
-                )
-            if quantity > ticket_type.max_per_order:
-                raise QuantityExceedsMaxError(
-                    f"Cannot buy {quantity} of '{ticket_type.name}'; "
-                    f"max per order is {ticket_type.max_per_order}."
-                )
-            if quantity > ticket_type.quantity_available:
-                raise InsufficientStockError(
-                    f"Only {ticket_type.quantity_available} of "
-                    f"'{ticket_type.name}' remain."
-                )
+        _reserve_stock(wanted, ticket_types)
 
-            ticket_type.quantity_available -= quantity  # reserve
-            total += ticket_type.price * quantity
-            order.items.append(
-                OrderItem(
-                    ticket_type_id=ticket_type_id,
-                    quantity=quantity,
-                    unit_price=ticket_type.price,
-                )
+        code = _take_discount_use(db, obj_in.discount_code, ticket_types.values())
+        _price_items(order, wanted, ticket_types, code)
+        if Decimal("0") < order.total_amount < CARD_MINIMUM:
+            raise BelowCardMinimumError(
+                "Card payments must be at least £0.30. Adjust your tickets "
+                "or remove the discount code."
             )
-
-        order.total_amount = total
 
         _attach_registration_answers(
             db,
@@ -326,6 +316,11 @@ def create(db: Session, *, obj_in: OrderCreate, user_id: int) -> Order:
             answers=obj_in.answers,
         )
 
+        if order.total_amount == 0:
+            # Nothing to charge, so skip Stripe and issue the tickets now.
+            _issue_tickets(order)
+            order.status = OrderStatus.PAID
+
         db.add(order)
         db.commit()
         db.refresh(order)
@@ -333,6 +328,99 @@ def create(db: Session, *, obj_in: OrderCreate, user_id: int) -> Order:
     except Exception:
         db.rollback()
         raise
+
+
+def _reserve_stock(wanted: dict[int, int], ticket_types: dict[int, TicketType]) -> None:
+    """Check each requested line can be sold, then take it out of stock.
+
+    The ticket types must already be locked by the caller.
+    """
+    for ticket_type_id, quantity in sorted(wanted.items()):
+        ticket_type = ticket_types.get(ticket_type_id)
+        if ticket_type is None:
+            raise TicketTypeNotFoundError(
+                f"Ticket type {ticket_type_id} not found."
+            )
+        if ticket_type.event.status is EventStatus.CANCELLED:
+            raise EventNotOnSaleError(
+                f"'{ticket_type.event.title}' has been cancelled."
+            )
+        if quantity > ticket_type.max_per_order:
+            raise QuantityExceedsMaxError(
+                f"Cannot buy {quantity} of '{ticket_type.name}'; "
+                f"max per order is {ticket_type.max_per_order}."
+            )
+        if quantity > ticket_type.quantity_available:
+            raise InsufficientStockError(
+                f"Only {ticket_type.quantity_available} of "
+                f"'{ticket_type.name}' remain."
+            )
+        ticket_type.quantity_available -= quantity  # reserve
+
+
+def _take_discount_use(
+    db: Session, code_text: str | None, ticket_types: Iterable[TicketType]
+) -> DiscountCode | None:
+    """Lock the order's discount code, check it can be used, and take one use.
+
+    Runs after the ticket types are locked (the same order ``release`` uses).
+    Raises ``InvalidDiscountCodeError`` with a message for the buyer.
+    """
+    if not code_text:
+        return None
+    event_ids = {tt.event_id for tt in ticket_types}
+    if len(event_ids) != 1:
+        raise InvalidDiscountCodeError(
+            "A discount code can only be used with tickets from one event."
+        )
+    code = discount_crud.check_usable(
+        discount_crud.lock_by_code(db, event_id=event_ids.pop(), code=code_text)
+    )
+    code.uses_count += 1
+    return code
+
+
+def _price_items(
+    order: Order,
+    wanted: dict[int, int],
+    ticket_types: dict[int, TicketType],
+    code: DiscountCode | None,
+) -> None:
+    """Add the order's lines at the price actually charged, after any code."""
+    total = Decimal("0.00")
+    discount = Decimal("0.00")
+    for ticket_type_id, quantity in sorted(wanted.items()):
+        price = Decimal(ticket_types[ticket_type_id].price)
+        unit_price = (
+            price if code is None else discount_crud.discounted_price(code, price)
+        )
+        total += unit_price * quantity
+        discount += (price - unit_price) * quantity
+        order.items.append(
+            OrderItem(
+                ticket_type_id=ticket_type_id,
+                quantity=quantity,
+                unit_price=unit_price,
+            )
+        )
+    order.total_amount = total
+    order.discount_amount = discount
+    if code is not None:
+        order.discount_code_id = code.id
+
+
+def _issue_tickets(order: Order) -> None:
+    """Create one valid ticket per purchased seat on the order."""
+    for item in order.items:
+        order.tickets.extend(
+            Ticket(
+                ticket_type_id=item.ticket_type_id,
+                owner_id=order.user_id,
+                status=TicketStatus.VALID,
+                code=generate_ticket_code(),
+            )
+            for _ in range(item.quantity)
+        )
 
 
 def _attach_registration_answers(
@@ -407,16 +495,7 @@ def fulfill(
                 )
             return order, False
 
-        for item in order.items:
-            order.tickets.extend(
-                Ticket(
-                    ticket_type_id=item.ticket_type_id,
-                    owner_id=order.user_id,
-                    status=TicketStatus.VALID,
-                    code=generate_ticket_code(),
-                )
-                for _ in range(item.quantity)
-            )
+        _issue_tickets(order)
 
         cancelled = db.scalars(
             select(Event.id)
@@ -483,6 +562,7 @@ def release(db: Session, *, order_id: int) -> Order | None:
                 if ticket_type is not None:
                     ticket_type.quantity_available += item.quantity
 
+        _give_back_discount_use(db, order)
         order.status = OrderStatus.CANCELLED
         db.add(order)
         db.commit()
@@ -492,6 +572,20 @@ def release(db: Session, *, order_id: int) -> Order | None:
         db.rollback()
         raise
 
+
+
+def _give_back_discount_use(db: Session, order: Order) -> None:
+    """Return the use an unpaid order took from its discount code, if any."""
+    if order.discount_code_id is None:
+        return
+    code = db.scalars(
+        select(DiscountCode)
+        .where(DiscountCode.id == order.discount_code_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ).first()
+    if code is not None and code.uses_count > 0:
+        code.uses_count -= 1
 
 def status_for_event(order: Order, event_id: int) -> OrderStatus:
     """The order's status as seen from one event: REFUNDED once every one of its

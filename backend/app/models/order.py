@@ -8,6 +8,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.core.database import Base
 
 if TYPE_CHECKING:
+    from app.models.discount_code import DiscountCode
     from app.models.order_item import OrderItem
     from app.models.registration_question import RegistrationAnswer
     from app.models.ticket import Ticket
@@ -60,6 +61,16 @@ class Order(Base):
     )
     refunded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
+    # The discount code used, if any, and how much it took off the order.
+    # Item unit prices are already discounted.
+    discount_code_id: Mapped[int | None] = mapped_column(
+        ForeignKey("discount_codes.id", ondelete="SET NULL"), index=True
+    )
+    discount: Mapped["DiscountCode | None"] = relationship()
+    discount_amount: Mapped[float] = mapped_column(
+        Numeric(10, 2), default=0, server_default="0", nullable=False
+    )
+
     user_id: Mapped[int] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"),
         index=True,
@@ -81,6 +92,11 @@ class Order(Base):
         back_populates="order",
         cascade="all, delete-orphan",
     )
+
+    @property
+    def discount_code(self) -> str | None:
+        """The text of the code used on this order, if any."""
+        return self.discount.code if self.discount is not None else None
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False

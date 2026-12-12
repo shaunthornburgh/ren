@@ -30,7 +30,7 @@ Do not renumber completed features; their archived specs refer to those IDs.
 - [x] 19. **Luma-style hosting** - auto-create personal calendar on register; remove ORGANIZER role gate from calendar and event creation so any authenticated user can host
 - [x] 20. **Refunds and cancellations** - refund paid orders via Stripe and handle event cancellation for ticket holders
 - [x] 21. **Forgot password** - password reset flow via email
-- [ ] 22. **Discount codes** - organizer-created promo codes that reduce ticket price at checkout
+- [x] 22. **Discount codes** - organizer-created promo codes that reduce ticket price at checkout
 - [ ] 23. **Waitlist** - allow attendees to join a waitlist when an event or ticket type is sold out
 - [ ] 24. **Payouts** - organizer payout tracking and status (or Stripe Connect onboarding if you go that route)
 - [ ] 25. **Invoices** - downloadable invoices/receipts for completed orders

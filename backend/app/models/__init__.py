@@ -1,5 +1,6 @@
 from app.models.agenda_item import AgendaItem
 from app.models.calendar import Calendar, CalendarFollower
+from app.models.discount_code import DiscountCode, DiscountKind
 from app.models.event import Event, EventStatus
 from app.models.event_host import EventHost, HostRole, HostStatus
 from app.models.event_message import EventMessage
@@ -20,6 +21,8 @@ __all__ = [
     "AgendaItem",
     "Calendar",
     "CalendarFollower",
+    "DiscountCode",
+    "DiscountKind",
     "Event",
     "EventStatus",
     "EventHost",

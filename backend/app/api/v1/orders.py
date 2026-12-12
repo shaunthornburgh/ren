@@ -15,7 +15,9 @@ from sqlalchemy.orm import Session
 from app import crud
 from app.core import email
 from app.core import stripe as stripe_service
+from app.crud.discount_code import InvalidDiscountCodeError
 from app.crud.order import (
+    BelowCardMinimumError,
     EventNotOnSaleError,
     InsufficientStockError,
     InvalidQuestionError,
@@ -26,7 +28,7 @@ from app.crud.order import (
     TicketTypeNotFoundError,
 )
 from app.deps import get_current_active_user, get_db
-from app.models.order import Order
+from app.models.order import Order, OrderStatus
 from app.models.user import User
 from app.schemas.order import (
     OrderCreate,
@@ -99,14 +101,17 @@ def create_order(
     order_in: OrderCreate,
     db: Annotated[Session, Depends(get_db)],
     current_user: Annotated[User, Depends(get_current_active_user)],
+    background_tasks: BackgroundTasks,
 ) -> Order:
-    """Start a purchase: reserve inventory and create a PENDING order.
+    """Start a purchase: reserve inventory and create the order.
 
-    Tickets are issued only once payment succeeds. Follow up with
-    ``POST /payments/orders/{order_id}/checkout-session`` to pay.
+    A PENDING order is paid next through
+    ``POST /payments/orders/{order_id}/checkout-session``. An order that costs
+    nothing comes back PAID with its tickets, and its confirmation email is
+    sent, as the Stripe webhook does for paid orders.
     """
     try:
-        return crud.order.create(db, obj_in=order_in, user_id=current_user.id)
+        order = crud.order.create(db, obj_in=order_in, user_id=current_user.id)
     except TicketTypeNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)
@@ -115,6 +120,8 @@ def create_order(
         QuantityExceedsMaxError,
         MissingRequiredAnswerError,
         InvalidQuestionError,
+        InvalidDiscountCodeError,
+        BelowCardMinimumError,
     ) as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
@@ -123,6 +130,12 @@ def create_order(
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail=str(exc)
         )
+
+    if order.status is OrderStatus.PAID:
+        confirmation = crud.order.get_confirmation_email(db, order_id=order.id)
+        if confirmation is not None:
+            background_tasks.add_task(email.send_order_confirmation, confirmation)
+    return order
 
 
 @router.get("/my-orders", response_model=list[OrderRead])
