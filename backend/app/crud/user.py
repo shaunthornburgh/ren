@@ -1,9 +1,14 @@
 from collections.abc import Sequence
+from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session
 
-from app.core.security import hash_password, verify_password
+from app.core.security import (
+    fingerprint_matches,
+    hash_password,
+    verify_password,
+)
 from app.models.user import User, UserRole
 from app.schemas.user import AdminUserUpdate, UserCreate, UserProfileUpdate
 
@@ -113,3 +118,60 @@ def admin_update(db: Session, *, db_obj: User, obj_in: AdminUserUpdate) -> User:
     db.commit()
     db.refresh(db_obj)
     return db_obj
+
+
+# At most one reset email per account in this window.
+RESET_EMAIL_COOLDOWN = timedelta(minutes=5)
+
+
+def claim_reset_email_slot(db: Session, *, user_id: int) -> bool:
+    """Atomically record a reset email for an active user, unless one was sent
+    within the cooldown. True means the caller should send it."""
+    claimed = db.scalar(
+        update(User)
+        .where(
+            User.id == user_id,
+            User.is_active.is_(True),
+            or_(
+                User.password_reset_sent_at.is_(None),
+                User.password_reset_sent_at < func.now() - RESET_EMAIL_COOLDOWN,
+            ),
+        )
+        .values(password_reset_sent_at=func.now())
+        .returning(User.id)
+    )
+    db.commit()
+    return claimed is not None
+
+
+def reset_password(
+    db: Session, *, user_id: int, fingerprint: str, new_password: str
+) -> bool:
+    """Set a new password if the reset token still matches the user.
+
+    Locks the user row and re-checks the fingerprint under the lock, so only
+    one of two concurrent resets with the same token wins. Stamps
+    ``password_changed_at``, which signs out existing sessions.
+    """
+    try:
+        user = db.scalars(
+            select(User)
+            .where(User.id == user_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        ).first()
+        if (
+            user is None
+            or not user.is_active
+            or not fingerprint_matches(fingerprint, user.hashed_password)
+        ):
+            db.rollback()
+            return False
+        user.hashed_password = hash_password(new_password)
+        user.password_changed_at = datetime.now(timezone.utc)
+        user.password_reset_sent_at = None
+        db.commit()
+        return True
+    except Exception:
+        db.rollback()
+        raise

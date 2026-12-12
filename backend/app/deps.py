@@ -44,18 +44,33 @@ _credentials_exc = HTTPException(
 )
 
 
+def _user_from_token(db: Session, token: str) -> User | None:
+    """The user a login token belongs to, or None if the token is invalid,
+    the user is gone, or the token predates their last password change."""
+    payload = decode_access_token(token)
+    if payload is None or (user_id := payload.get("sub")) is None:
+        return None
+    try:
+        user = crud.user.get(db, id=int(user_id))
+    except (TypeError, ValueError):
+        return None
+    if user is None:
+        return None
+    if user.password_changed_at is not None:
+        issued_at = payload.get("iat")
+        if not isinstance(issued_at, (int, float)) or issued_at < int(
+            user.password_changed_at.timestamp()
+        ):
+            return None
+    return user
+
+
 def get_current_user(
     token: Annotated[str, Depends(oauth2_scheme)],
     db: Annotated[Session, Depends(get_db)],
 ) -> User:
     """Resolve the User from a bearer token, or raise 401."""
-    payload = decode_access_token(token)
-    if payload is None or (user_id := payload.get("sub")) is None:
-        raise _credentials_exc
-    try:
-        user = crud.user.get(db, id=int(user_id))
-    except (TypeError, ValueError):
-        raise _credentials_exc
+    user = _user_from_token(db, token)
     if user is None:
         raise _credentials_exc
     return user
@@ -82,13 +97,7 @@ def get_current_user_optional(
     """
     if not token:
         return None
-    payload = decode_access_token(token)
-    if payload is None or (user_id := payload.get("sub")) is None:
-        return None
-    try:
-        user = crud.user.get(db, id=int(user_id))
-    except (TypeError, ValueError):
-        return None
+    user = _user_from_token(db, token)
     return user if (user and user.is_active) else None
 
 

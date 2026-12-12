@@ -8,6 +8,9 @@ const password = ref('')
 const errorMsg = ref('')
 const loading = ref(false)
 
+// Set by the reset-password page after a successful reset.
+const justReset = computed(() => route.query.reset === '1')
+
 async function onSubmit() {
   errorMsg.value = ''
   loading.value = true
@@ -32,6 +35,12 @@ async function onSubmit() {
         <p class="text-gray-500 dark:text-gray-400">Sign in to book and view your tickets.</p>
       </div>
 
+      <p
+        v-if="justReset"
+        role="status"
+        class="p-4 text-sm text-green-800 border border-green-200 rounded-xl bg-green-50 dark:bg-green-900/30 dark:text-green-200 dark:border-green-800"
+      >Your password was updated. Sign in with your new password.</p>
+
       <form class="space-y-4" @submit.prevent="onSubmit">
         <div class="space-y-1.5">
           <label for="email" class="text-sm font-medium">Email</label>
@@ -46,7 +55,10 @@ async function onSubmit() {
           />
         </div>
         <div class="space-y-1.5">
-          <label for="password" class="text-sm font-medium">Password</label>
+          <div class="flex items-center justify-between">
+            <label for="password" class="text-sm font-medium">Password</label>
+            <NuxtLink to="/forgot-password" class="text-sm font-medium text-purple-600 hover:text-purple-700">Forgot password?</NuxtLink>
+          </div>
           <input
             id="password"
             v-model="password"

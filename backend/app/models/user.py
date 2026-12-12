@@ -39,6 +39,15 @@ class User(Base):
     )
     is_active: Mapped[bool] = mapped_column(default=True, nullable=False)
 
+    # Password reset. Login tokens issued before ``password_changed_at`` are
+    # rejected; ``password_reset_sent_at`` throttles reset emails.
+    password_changed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True)
+    )
+    password_reset_sent_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True)
+    )
+
     # Public profile fields (all optional).
     display_name: Mapped[str | None] = mapped_column(String(255))
     bio: Mapped[str | None] = mapped_column(Text)

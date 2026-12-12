@@ -22,6 +22,19 @@ class UserLogin(BaseModel):
     password: str
 
 
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str = Field(min_length=1, max_length=2048)
+    password: str = Field(min_length=8, max_length=128)
+
+
+class MessageRead(BaseModel):
+    detail: str
+
+
 class UserRead(UserBase):
     """User representation returned to clients (never exposes the password)."""
 

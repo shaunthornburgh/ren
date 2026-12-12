@@ -89,6 +89,16 @@ class RefundEmail:
     event_cancelled: bool = False
 
 
+@dataclass
+class PasswordResetEmail:
+    """A password reset link for one user. Plain data for a background task."""
+
+    to: str
+    name: str | None
+    reset_url: str
+    expires_minutes: int
+
+
 def _text_body(msg: EmailMessage) -> str:
     """Return the plain-text part of a message (multipart-safe)."""
     if msg.is_multipart():
@@ -409,3 +419,45 @@ def send_refund_email(data: RefundEmail) -> None:
         data.order_id,
         "delivered" if sent else "failed",
     )
+
+
+def build_password_reset_email(data: PasswordResetEmail) -> EmailMessage:
+    """Compose the password reset email (text and HTML)."""
+    esc = html_lib.escape
+    greeting = f"Hi {data.name}," if data.name else "Hi,"
+    subject = f"Reset your {settings.EMAILS_FROM_NAME} password"
+    lead = "We received a request to reset your password. Use the link below to choose a new one."
+    expiry = (
+        f"The link expires in {data.expires_minutes} minutes and works once. "
+        "If you didn't ask to reset your password, you can ignore this email."
+    )
+    text = "\n".join([greeting, "", lead, "", data.reset_url, "", expiry]) + "\n"
+    html = (
+        f"<p>{esc(greeting)}</p>"
+        f"<p>{esc(lead)}</p>"
+        f'<p><a href="{esc(data.reset_url)}" '
+        'style="display:inline-block;padding:10px 18px;background:#7c3aed;'
+        'color:#fff;border-radius:9999px;text-decoration:none">Reset password</a></p>'
+        f'<p style="color:#6b7280">{esc(expiry)}</p>'
+    )
+    msg = EmailMessage()
+    msg["From"] = f"{settings.EMAILS_FROM_NAME} <{settings.EMAILS_FROM_EMAIL}>"
+    msg["To"] = data.to
+    msg["Subject"] = subject
+    msg.set_content(text)
+    msg.add_alternative(html, subtype="html")
+    return msg
+
+
+def send_password_reset_email(data: PasswordResetEmail) -> None:
+    """Email a reset link. Designed to run in a background task.
+
+    Never raises, and never logs the link outside the dev console backend.
+    """
+    try:
+        msg = build_password_reset_email(data)
+    except Exception:  # noqa: BLE001 - best-effort; log and move on.
+        logger.error("[email] Could not build a password reset email")
+        return
+    sent = _deliver(msg)
+    logger.info("[email] password-reset: %s.", "delivered" if sent else "failed")
