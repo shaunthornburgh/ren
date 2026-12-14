@@ -1,8 +1,8 @@
 # Project Plan
 
 > Seeded by `/adopt` from the existing codebase plus a short interview. Updated
-> to include the Floko UI + key feature port. Items marked `> TODO (confirm)`
-> are inferences; correct them before `/overview` if needed.
+> for full visual parity with Floko Events on every public page. Items marked
+> `> TODO (confirm)` are inferences; correct them before `/overview` if needed.
 
 ## 1. Problem - What problem are we solving?
 
@@ -11,9 +11,8 @@ tickets, and run the door, without the cost and complexity of large ticketing
 platforms. Attendees need one place to discover events, buy tickets, and keep
 track of the ones they hold.
 
-We are also bringing the public discovery experience closer to a polished
-directory style (inspired by Floko Events) so events are easier to browse and
-filter.
+The public-facing experience must match Floko Events exactly (layout, spacing,
+colors, typography, components, and sections) while staying on the Ren stack.
 
 > TODO (confirm): problem statement inferred from the code and "independent
 > organizers" answer. Add anything specific (fees, UX, community focus).
@@ -27,7 +26,7 @@ filter.
 
 ## 3. Features - What does the MVP need?
 
-Already shipped (1–22):
+Already shipped (1–25):
 
 - Email/password registration and login with JWT and roles
 - User profiles with avatars and public profile pages
@@ -51,18 +50,26 @@ Already shipped (1–22):
 - Refunds and cancellations (Feature 20)
 - Forgot password (Feature 21)
 - Discount codes (Feature 22)
+- Waitlist (Feature 23)
+- Floko design system and header (Feature 24)
+- Directory homepage (Feature 25)
 
-**Floko port (new direction):**  
-Bring Floko’s public UI and key features into the existing Nuxt + FastAPI stack, one feature at a time. Priority order:
+**Floko visual parity (current direction):**  
+Every public page in Ren must match the corresponding Floko Events page exactly.
+Use the Floko codebase as the visual source of truth. Port the UI into Nuxt/Vue.
+Keep Ren’s backend, routes, auth, and data model. Where Floko has sections or
+filters Ren has no data for yet, build the same UI with static/placeholder
+content so the page matches, then wire real data in later features.
 
-- Floko design system and header (colors, CSS variables, dark mode, card styles, sticky header)
-- Directory homepage (hero, richer EventCard, filter bar)
-- Event detail refresh (booking card layout)
-- Categories and tags (already Feature 27)
-- Room vibe (size / noise / style)
-- Then optional later items: city/region hubs, organiser followers, comments, recurrence, early bird, fee modes, groups, venues, blog, Friday digest, sponsors
+Page-by-page order (see `build-plan.md`):
+- Homepage exact match
+- Event detail exact match
+- Groups, Venues, Blog, Advertise, Digest pages
+- Organiser portal styling
+- Auth pages
+- Then remaining data features (categories, room vibe, etc.)
 
-Remaining pre-existing roadmap items (23–31) and the new Floko items live in `build-plan.md`.
+Remaining roadmap items live in `build-plan.md`.
 
 ## 4. Data - What are we storing?
 
@@ -74,9 +81,13 @@ PostgreSQL via SQLAlchemy models in `backend/app/models/`:
 - `ticket_types`, `orders`, `order_items`, `tickets` (unique check-in `code`, `checked_in_at`)
 - `agenda_items`, `faq_items`, `registration_questions` and answers
 - `event_hosts`, `event_messages`, `notifications`
+- Discount codes and waitlist (shipped)
 - Uploaded files (avatars, event images) on local disk under `backend/uploads/`
 
-Later Floko-inspired features may add fields or tables (e.g. category, room vibe attributes, waitlist, private visibility). These will be added through the normal model + idempotent script pattern when each feature is built.
+Later features may add fields or tables (e.g. category, room vibe attributes,
+private visibility, regions). These will be added through the normal model +
+idempotent script pattern when each feature is built. Visual parity pages may
+use static/placeholder content until the data exists.
 
 ## 5. Tech - What stack are we using?
 
@@ -98,19 +109,26 @@ The user confirmed this stack and structure are intentional. The Floko port stay
 
 ## 7. UI/UX - How should this look and feel?
 
-Public-facing UI is moving toward the Floko Events directory style while keeping Ren’s information architecture and routes.
+Every public page must match Floko Events exactly. Floko is the pixel-level
+visual target, not an inspiration.
 
-Target look:
+Target:
 - Purple/magenta brand (`#8b2cf5` / `#741de0` / `#d93879`) with gradient CTAs
 - CSS variables for light and dark surfaces
-- Sticky header with clear nav, theme toggle, and primary “list event” CTA
-- Richer card-based directory homepage with filters
-- Cleaner event detail and booking card layout
+- Sticky header, hero layouts, filter rows, card styles, and section structure copied from Floko
+- Same spacing, typography treatment, and component patterns
 - Persisted light/dark theme
 
-Organizer tools stay under `/dashboard`. We reuse existing Tailwind and Nuxt components rather than introducing a new CSS framework.
+Reference:
+- Live: https://floko-events.vercel.app
+- Local (gitignored): `blueprint/reference/floko-events/`
 
-Reference: partner’s `floko-events` codebase (available locally under `blueprint/reference/floko-events/` and gitignored). Use it for UI and feature inspiration only. Port into the existing Nuxt + FastAPI stack.
+Header may keep Ren’s wordmark and “List an event”. All other public UI should
+match Floko. Organizer tools stay under `/dashboard` but should adopt Floko’s
+organiser/admin styling where equivalents exist.
+
+We reuse existing Tailwind and Nuxt. Do not introduce a new CSS framework.
+Do not copy Next.js or Supabase code — port the UI into Vue.
 
 ## 8. Deployment - Where and how will this ship?
 

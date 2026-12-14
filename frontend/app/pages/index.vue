@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import type { EventListRead } from '~/types/api'
 
+// Port of the Floko Events homepage hero + directory. Ren events have no
+// region/category/noise/room-size data yet (Features 35-37), so those filters
+// treat them as null and only "All" matches.
 const { apiFetch } = useApi()
 
-// Every event that hasn't ended yet, soonest first; filtering is client-side.
 const { data: events, pending, error, refresh } = await useAsyncData(
   'home-directory',
   () => apiFetch<EventListRead[]>('/events', { params: { upcoming: true, limit: 100 } }),
@@ -12,210 +14,361 @@ const { data: events, pending, error, refresh } = await useAsyncData(
 
 type PriceFilter = 'all' | 'free' | 'paid'
 type FormatFilter = 'all' | 'in_person' | 'online'
+type DateFilter = 'any' | 'week' | 'month'
 
 const query = ref('')
-const price = ref<PriceFilter>('all')
-const format = ref<FormatFilter>('all')
+const region = ref<string>('All Regions')
+const category = ref<string>('All Categories')
+const priceFilter = ref<PriceFilter>('all')
+const formatFilter = ref<FormatFilter>('all')
+const dateFilter = ref<DateFilter>('any')
+const noiseFilter = ref<string>('all')
+const sizeFilter = ref<string>('all')
 
-const priceOptions: { value: PriceFilter; label: string }[] = [
-  { value: 'all', label: 'All prices' },
-  { value: 'free', label: 'Free' },
-  { value: 'paid', label: 'Paid' },
-]
-const formatOptions: { value: FormatFilter; label: string }[] = [
-  { value: 'all', label: 'All formats' },
-  { value: 'in_person', label: 'In person' },
-  { value: 'online', label: 'Online' },
-]
+const priceOptions = [
+  ['all', 'All Prices'],
+  ['free', 'Free'],
+  ['paid', 'Paid'],
+] as const
+const formatOptions = [
+  ['all', 'All Formats'],
+  ['in_person', 'In-Person'],
+  ['online', 'Online'],
+] as const
 
-function matchesPrice(e: EventListRead): boolean {
-  if (price.value === 'all') return true
-  if (e.min_price === null) return false
-  const n = parseFloat(e.min_price)
-  return price.value === 'free' ? n === 0 : n > 0
-}
+const DAY_MS = 24 * 60 * 60 * 1000
 
-const filtered = computed(() => {
+const filteredEvents = computed(() => {
   const q = query.value.trim().toLowerCase()
-  return events.value.filter((e) => {
-    if (!matchesPrice(e)) return false
-    if (format.value === 'in_person' && e.is_online) return false
-    if (format.value === 'online' && !e.is_online) return false
-    if (!q) return true
-    // Online events store a URL in `location`, so match on the word instead.
-    const where = e.is_online ? 'online' : e.location ?? ''
-    return [e.title, e.description ?? '', where].join(' ').toLowerCase().includes(q)
+  const now = Date.now()
+  const weekAhead = now + 7 * DAY_MS
+  const monthAhead = now + 30 * DAY_MS
+
+  return events.value.filter((ev) => {
+    // Ren events carry no region/category/noise/size yet: null for now.
+    if (!matchesRegionFilter(null, region.value)) return false
+    if (category.value !== 'All Categories') return false
+    if (noiseFilter.value !== 'all') return false
+    if (sizeFilter.value !== 'all') return false
+
+    if (priceFilter.value !== 'all') {
+      if (ev.min_price === null) return false
+      const pounds = parseFloat(ev.min_price)
+      if (priceFilter.value === 'free' && pounds !== 0) return false
+      if (priceFilter.value === 'paid' && !(pounds > 0)) return false
+    }
+    if (formatFilter.value === 'in_person' && ev.is_online) return false
+    if (formatFilter.value === 'online' && !ev.is_online) return false
+
+    if (dateFilter.value !== 'any') {
+      const ts = new Date(ev.start_datetime).getTime()
+      if (!Number.isNaN(ts)) {
+        if (dateFilter.value === 'week' && (ts < now - DAY_MS || ts > weekAhead)) return false
+        if (dateFilter.value === 'month' && (ts < now - DAY_MS || ts > monthAhead)) return false
+      }
+    }
+
+    if (q) {
+      // Online events store a URL in `location`, so match on the word instead.
+      const where = ev.is_online ? 'online' : ev.location ?? ''
+      const haystack = [ev.title, ev.description ?? '', where].join(' ').toLowerCase()
+      if (!haystack.includes(q)) return false
+    }
+    return true
   })
 })
 
 const hasActiveFilters = computed(
-  () => query.value.trim() !== '' || price.value !== 'all' || format.value !== 'all',
+  () =>
+    query.value.trim() !== '' ||
+    region.value !== 'All Regions' ||
+    category.value !== 'All Categories' ||
+    priceFilter.value !== 'all' ||
+    formatFilter.value !== 'all' ||
+    dateFilter.value !== 'any' ||
+    noiseFilter.value !== 'all' ||
+    sizeFilter.value !== 'all',
 )
 
 function resetFilters() {
   query.value = ''
-  price.value = 'all'
-  format.value = 'all'
+  region.value = 'All Regions'
+  category.value = 'All Categories'
+  priceFilter.value = 'all'
+  formatFilter.value = 'all'
+  dateFilter.value = 'any'
+  noiseFilter.value = 'all'
+  sizeFilter.value = 'all'
 }
 
-const steps = [
-  { title: 'Find an event', text: 'Browse concerts, festivals, conferences and more happening near you.', icon: 'bx-calendar' },
-  { title: 'Pick your tickets', text: 'Choose from multiple ticket types and grab exactly the number you need.', icon: 'bx-purchase-tag' },
-  { title: 'Secure checkout', text: 'Pay safely with card through our Stripe-powered checkout.', icon: 'bx-shield-quarter' },
-  { title: 'Get your tickets', text: 'Your tickets appear instantly under My Tickets once payment succeeds.', icon: 'bx-check-circle' },
-]
+const countSuffix = computed(() => {
+  if (region.value === 'All Regions') return ' across the UK'
+  if (region.value === ONLINE_UK_WIDE_REGION) return ' online and UK-wide'
+  return ` in ${region.value} (plus Online / UK-Wide)`
+})
 
-const pillClass = (active: boolean) =>
-  active
-    ? 'bg-brand-purple text-white'
-    : 'text-[var(--ink-secondary)] hover:text-[var(--ink)]'
+const CREATE_EVENT = '/dashboard/events/new'
 </script>
 
 <template>
   <div>
-    <!-- hero -->
+    <!-- Lavender Hero Section -->
     <section class="ren-hero-wash">
-      <div class="max-w-6xl px-4 py-10 mx-auto sm:px-6 sm:py-14">
-        <div class="max-w-3xl mx-auto text-center">
-          <h1 class="text-3xl font-extrabold tracking-tight sm:text-5xl leading-[1.12]">
-            Discover events and book tickets
-            <span class="ren-gradient-text">you'll love</span>
-          </h1>
-          <p class="max-w-2xl mx-auto mt-4 text-base sm:text-lg" style="color: var(--ink-secondary)">
-            From sold-out concerts to local meetups — find your next experience and
-            book in seconds.
-          </p>
-
-          <!-- instant search -->
-          <div class="max-w-xl mx-auto mt-7">
+      <div class="max-w-6xl px-4 py-8 mx-auto sm:px-6 sm:py-12">
+        <div class="grid gap-8 lg:grid-cols-12 lg:items-center">
+          <!-- Left: Headline, Subhead & Instant Search -->
+          <div class="text-center lg:col-span-7 lg:text-left">
             <div
-              class="flex items-center gap-2 p-1.5 border rounded-2xl shadow-brand"
-              style="background-color: var(--bg-surface); border-color: var(--border-strong)"
+              class="mb-4 inline-flex items-center gap-2 rounded-full border bg-white/80 dark:bg-white/10 px-3.5 py-1 text-xs font-semibold text-brand-purple-dark dark:text-[#d8b4fe]"
+              style="border-color: var(--border-strong)"
             >
-              <i class="ml-3 text-xl bx bx-search shrink-0" style="color: var(--ink-muted)" aria-hidden="true"></i>
-              <input
-                v-model="query"
-                type="search"
-                aria-label="Search events"
-                placeholder="Search by name, description or location…"
-                class="w-full py-2.5 text-sm bg-transparent sm:text-base focus:outline-none"
-                style="color: var(--ink)"
-              />
-              <button
-                v-if="query"
-                type="button"
-                aria-label="Clear search"
-                class="flex items-center justify-center p-1.5 rounded-full hover:bg-[var(--bg-subtle)]"
-                style="color: var(--ink-muted)"
-                @click="query = ''"
+              <span class="w-2 h-2 rounded-full bg-brand-purple" />
+              <span>Starting in Exeter &amp; Devon · Built for UK Business Networking</span>
+            </div>
+
+            <h1 class="text-3xl font-extrabold tracking-tight sm:text-5xl leading-[1.12]">
+              Find UK business networking
+              <span class="ren-gradient-text">without the hunt</span>
+            </h1>
+
+            <p
+              class="mx-auto lg:mx-0 mt-3.5 max-w-2xl text-base sm:text-lg leading-relaxed"
+              style="color: var(--ink-secondary)"
+            >
+              All your local business networking, finally in one place. From small roundtables to
+              larger business events, find what suits you near you and book straight in.
+            </p>
+
+            <!-- Instant Search Bar -->
+            <div class="max-w-xl mx-auto mt-6 lg:mx-0">
+              <div
+                class="flex items-center gap-2 rounded-2xl border p-1.5 shadow-brand"
+                style="background-color: var(--bg-surface); border-color: var(--border-strong)"
               >
-                <i class="text-lg bx bx-x" aria-hidden="true"></i>
-              </button>
+                <i class="ml-3 text-xl bx bx-search shrink-0" style="color: var(--ink-muted)" aria-hidden="true"></i>
+                <input
+                  v-model="query"
+                  type="search"
+                  placeholder="Search breakfast, women in business, property, AI..."
+                  aria-label="Search networking events"
+                  class="w-full bg-transparent py-2.5 text-sm sm:text-base focus:outline-none"
+                  style="color: var(--ink)"
+                />
+                <button
+                  v-if="query"
+                  type="button"
+                  aria-label="Clear search"
+                  class="flex rounded-full p-1.5 hover:bg-[var(--bg-subtle)]"
+                  style="color: var(--ink-muted)"
+                  @click="query = ''"
+                >
+                  <i class="text-base bx bx-x" aria-hidden="true"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Real-People Networking Photo Collage -->
+          <div class="lg:col-span-5">
+            <div class="grid grid-cols-2 gap-3">
+              <div class="col-span-2 relative overflow-hidden rounded-2xl shadow-brand aspect-[16/10] bg-[var(--bg-subtle)]">
+                <img
+                  src="/images/community/exeter-packed-room.jpg"
+                  alt="Real Exeter and Devon business owners networking together at a packed local room"
+                  class="object-cover object-top w-full h-full"
+                />
+                <div class="absolute inset-0 pointer-events-none bg-gradient-to-t from-black/40 via-transparent to-transparent" />
+                <div class="absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-white/[0.92] dark:bg-[#1a1528]/90 px-3 py-1 text-[11px] font-semibold text-[#171226] dark:text-white shadow-sm backdrop-blur-sm">
+                  <span class="w-2 h-2 rounded-full bg-emerald-500" />
+                  <span>Real local business networking across the UK</span>
+                </div>
+              </div>
+              <div class="overflow-hidden rounded-2xl shadow-sm aspect-[16/10] bg-[var(--bg-subtle)]">
+                <img
+                  src="/images/community/exeter-regus-group.jpg"
+                  alt="Local Exeter business owners and hosts at a morning networking event"
+                  class="object-cover object-top w-full h-full"
+                />
+              </div>
+              <div class="overflow-hidden rounded-2xl shadow-sm aspect-[16/10] bg-[var(--bg-subtle)]">
+                <img
+                  src="/images/community/exeter-drakes-arms.jpg"
+                  alt="Exeter business owners smiling outside The Drakes Arms after a local networking event"
+                  class="object-cover object-top w-full h-full"
+                />
+              </div>
             </div>
           </div>
         </div>
 
-        <!-- filter bar -->
-        <div class="flex flex-wrap items-center justify-center gap-2 mt-6">
-          <div
-            role="group"
-            aria-label="Filter by price"
-            class="inline-flex rounded-full border p-0.5 text-xs"
-            style="background-color: var(--bg-surface); border-color: var(--border-strong)"
-          >
+        <!-- Quick Region Pills -->
+        <div class="max-w-5xl mx-auto space-y-3 mt-7">
+          <div class="flex flex-wrap items-center justify-center gap-2" role="group" aria-label="Filter by UK region">
             <button
-              v-for="opt in priceOptions"
-              :key="opt.value"
+              v-for="r in ['All Regions', ...REGIONS]"
+              :key="r"
               type="button"
-              :aria-pressed="price === opt.value"
-              class="px-3 py-1 font-medium transition-colors rounded-full"
-              :class="pillClass(price === opt.value)"
-              @click="price = opt.value"
-            >{{ opt.label }}</button>
+              :aria-pressed="region === r"
+              class="rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-medium transition-all"
+              :class="region === r ? 'text-white shadow-sm ren-gradient-bg' : 'border hover:border-brand-purple'"
+              :style="region === r ? undefined : 'background-color: var(--bg-surface); border-color: var(--border-strong); color: var(--ink-secondary)'"
+              @click="region = r"
+            >{{ r }}</button>
           </div>
-          <div
-            role="group"
-            aria-label="Filter by format"
-            class="inline-flex rounded-full border p-0.5 text-xs"
-            style="background-color: var(--bg-surface); border-color: var(--border-strong)"
-          >
+
+          <!-- Category + Price/Format/Date Controls -->
+          <div class="flex flex-wrap items-center justify-center gap-2 pt-1" role="group" aria-label="Filter by category">
             <button
-              v-for="opt in formatOptions"
-              :key="opt.value"
+              v-for="cat in ['All Categories', ...CATEGORIES]"
+              :key="cat"
               type="button"
-              :aria-pressed="format === opt.value"
-              class="px-3 py-1 font-medium transition-colors rounded-full"
-              :class="pillClass(format === opt.value)"
-              @click="format = opt.value"
-            >{{ opt.label }}</button>
+              :aria-pressed="category === cat"
+              class="px-3 py-1 text-xs font-medium transition-colors rounded-full"
+              :class="category === cat
+                ? 'bg-brand-purple/15 text-brand-purple-dark dark:bg-[#a855f7]/25 dark:text-[#e9d5ff] ring-1 ring-brand-purple/40'
+                : 'text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--bg-surface)]'"
+              @click="category = cat"
+            >{{ cat }}</button>
           </div>
+
+          <div class="flex flex-wrap items-center justify-center gap-2 pt-2">
+            <div
+              class="inline-flex rounded-full border p-0.5 text-xs"
+              role="group"
+              aria-label="Filter by price"
+              style="background-color: var(--bg-surface); border-color: var(--border-strong)"
+            >
+              <button
+                v-for="[val, label] in priceOptions"
+                :key="val"
+                type="button"
+                :aria-pressed="priceFilter === val"
+                class="px-3 py-1 font-medium transition-colors rounded-full"
+                :class="priceFilter === val ? 'bg-brand-purple text-white' : 'text-[var(--ink-secondary)] hover:text-[var(--ink)]'"
+                @click="priceFilter = val"
+              >{{ label }}</button>
+            </div>
+
+            <div
+              class="inline-flex rounded-full border p-0.5 text-xs"
+              role="group"
+              aria-label="Filter by format"
+              style="background-color: var(--bg-surface); border-color: var(--border-strong)"
+            >
+              <button
+                v-for="[val, label] in formatOptions"
+                :key="val"
+                type="button"
+                :aria-pressed="formatFilter === val"
+                class="px-3 py-1 font-medium transition-colors rounded-full"
+                :class="formatFilter === val ? 'bg-brand-purple text-white' : 'text-[var(--ink-secondary)] hover:text-[var(--ink)]'"
+                @click="formatFilter = val"
+              >{{ label }}</button>
+            </div>
+
+            <select
+              v-model="dateFilter"
+              aria-label="Filter by date range"
+              class="rounded-full px-3.5 py-1.5 text-xs font-medium ren-input"
+            >
+              <option value="any">Any date</option>
+              <option value="week">This week</option>
+              <option value="month">Next 30 days</option>
+            </select>
+
+            <select
+              v-model="noiseFilter"
+              aria-label="Filter by room noise level"
+              class="rounded-full px-3.5 py-1.5 text-xs font-medium ren-input"
+            >
+              <option value="all">Any noise level</option>
+              <option v-for="n in NOISE_LEVELS" :key="n" :value="n">{{ n }}</option>
+            </select>
+
+            <select
+              v-model="sizeFilter"
+              aria-label="Filter by room size"
+              class="rounded-full px-3.5 py-1.5 text-xs font-medium ren-input"
+            >
+              <option value="all">Any room size</option>
+              <option v-for="s in ROOM_SIZES" :key="s" :value="s">{{ s }}</option>
+            </select>
+
+            <button
+              v-if="hasActiveFilters"
+              type="button"
+              class="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold text-brand-magenta hover:underline"
+              @click="resetFilters"
+            >
+              <i class="text-sm bx bx-x" aria-hidden="true"></i>
+              Reset filters
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Content Container -->
+    <div class="max-w-6xl px-4 py-8 mx-auto space-y-10 sm:px-6">
+      <!-- Full Filterable Event Directory -->
+      <section aria-labelledby="directory-heading" class="space-y-5">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 id="directory-heading" class="text-2xl font-bold tracking-tight">
+              {{ hasActiveFilters ? 'Matching Events' : 'All Upcoming UK Networking' }}
+            </h2>
+            <p class="text-sm mt-0.5" style="color: var(--ink-secondary)" aria-live="polite">
+              <template v-if="!pending && !error">
+                Showing {{ filteredEvents.length }} {{ filteredEvents.length === 1 ? 'event' : 'events' }}{{ countSuffix }}
+              </template>
+            </p>
+          </div>
+          <NuxtLink
+            :to="CREATE_EVENT"
+            class="inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs sm:text-sm font-semibold transition-colors hover:bg-[var(--bg-subtle)]"
+            style="border-color: var(--border-strong)"
+          >
+            <span>Running a group? List your event</span>
+            <i class="text-base bx bx-right-arrow-alt text-brand-purple" aria-hidden="true"></i>
+          </NuxtLink>
+        </div>
+
+        <div v-if="pending" class="p-10 text-center rounded-2xl ren-subtle" style="color: var(--ink-muted)">
+          Loading events…
+        </div>
+
+        <div v-else-if="error" role="alert" class="p-10 space-y-3 text-center rounded-2xl ren-subtle">
+          <p class="text-base font-semibold">We couldn't load events. Please try again.</p>
           <button
-            v-if="hasActiveFilters"
             type="button"
-            class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-full text-brand-magenta hover:underline"
-            @click="resetFilters"
-          >
-            <i class="bx bx-x" aria-hidden="true"></i> Reset filters
-          </button>
+            class="px-4 py-2 text-sm font-semibold text-white rounded-full ren-gradient-bg"
+            @click="refresh()"
+          >Retry</button>
         </div>
-      </div>
-    </section>
 
-    <!-- directory -->
-    <section aria-labelledby="directory-heading" class="max-w-6xl px-4 py-10 mx-auto sm:px-6">
-      <div class="flex flex-wrap items-end justify-between gap-2">
-        <h2 id="directory-heading" class="text-2xl font-bold tracking-tight">Upcoming events</h2>
-        <p aria-live="polite" class="text-sm" style="color: var(--ink-muted)">
-          <template v-if="!pending && !error">
-            Showing {{ filtered.length }} {{ filtered.length === 1 ? 'event' : 'events' }}
-          </template>
-        </p>
-      </div>
-
-      <div v-if="pending" class="mt-8" style="color: var(--ink-muted)">Loading events…</div>
-      <div
-        v-else-if="error"
-        role="alert"
-        class="flex flex-wrap items-center gap-3 p-5 mt-8 rounded-2xl ren-subtle"
-      >
-        <span>We couldn't load events. Please try again.</span>
-        <button
-          type="button"
-          class="px-4 py-2 text-sm font-semibold text-white rounded-full ren-gradient-bg"
-          @click="refresh()"
-        >Retry</button>
-      </div>
-      <div v-else-if="!events.length" class="p-8 mt-8 text-center rounded-2xl ren-subtle">
-        No upcoming events yet. Check back soon!
-      </div>
-      <div v-else-if="!filtered.length" class="p-8 mt-8 text-center rounded-2xl ren-subtle">
-        <p class="font-semibold">No events match those filters</p>
-        <button
-          type="button"
-          class="px-4 py-2 mt-4 text-sm font-semibold border rounded-full hover:bg-[var(--bg-surface)]"
-          style="border-color: var(--border-strong)"
-          @click="resetFilters"
-        >Reset filters</button>
-      </div>
-      <div v-else class="grid gap-5 mt-8 sm:grid-cols-2 lg:grid-cols-3">
-        <EventCard v-for="event in filtered" :key="event.id" :event="event" />
-      </div>
-    </section>
-
-    <!-- how it works -->
-    <section class="max-w-6xl px-4 pb-14 mx-auto sm:px-6">
-      <h2 class="text-2xl font-bold tracking-tight">How it works</h2>
-      <div class="grid gap-5 mt-8 sm:grid-cols-2 lg:grid-cols-4">
-        <div v-for="step in steps" :key="step.title" class="p-6 space-y-4 rounded-2xl ren-subtle">
-          <div class="flex items-center justify-center w-12 h-12 text-white rounded-full ren-gradient-bg">
-            <i class="text-2xl bx" :class="step.icon" aria-hidden="true"></i>
-          </div>
-          <div class="space-y-2">
-            <h3 class="text-lg font-semibold">{{ step.title }}</h3>
-            <p style="color: var(--ink-secondary)">{{ step.text }}</p>
+        <div v-else-if="filteredEvents.length === 0" class="p-10 space-y-3 text-center rounded-2xl ren-subtle">
+          <p class="text-base font-semibold">No events match those filters yet</p>
+          <p class="max-w-md mx-auto text-sm" style="color: var(--ink-secondary)">
+            Try widening your region or date filter, or list your own networking event in minutes.
+          </p>
+          <div class="flex flex-wrap justify-center gap-3 pt-2">
+            <button
+              type="button"
+              class="px-4 py-2 text-sm font-semibold border rounded-full"
+              style="border-color: var(--border-strong)"
+              @click="resetFilters"
+            >Show all events</button>
+            <NuxtLink
+              :to="CREATE_EVENT"
+              class="px-4 py-2 text-sm font-semibold text-white rounded-full ren-gradient-bg"
+            >List an event</NuxtLink>
           </div>
         </div>
-      </div>
-    </section>
+
+        <div v-else class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <EventCard v-for="ev in filteredEvents" :key="ev.id" :event="ev" />
+        </div>
+      </section>
+    </div>
   </div>
 </template>

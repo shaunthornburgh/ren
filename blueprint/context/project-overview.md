@@ -1,6 +1,6 @@
 # Ren - Project Overview
 
-<!-- blueprint:source-hash 15a33dd687bf750a64875c66f92b0208cf3fa46fd6347d640257df4f7416881c -->
+<!-- blueprint:source-hash 1abffc8dc2eb2c33199e6b6edf0f39c2d03b0c19418438ab85a5b51c42f88443 -->
 
 > Event ticketing for independent organizers and communities: run calendars of
 > events, sell tickets through Stripe, and check guests in by QR code.
@@ -12,8 +12,8 @@ tickets, and run the door without the cost and complexity of large ticketing
 platforms. Attendees need one place to discover events, buy tickets, and keep
 track of the tickets they hold.
 
-The public discovery experience is moving toward a polished directory style
-(inspired by Floko Events) so events are easier to browse and filter.
+Every public page must match Floko Events exactly (layout, spacing, colours,
+typography, components and sections) while staying on the Ren stack.
 
 ## Users
 
@@ -47,9 +47,10 @@ anything.
 
 ## Features
 
-In build-plan order. Features 1-23 are shipped; 24 is next. Items 24-28 are
-the Floko port, prioritised first; 30-40 are optional later Floko items; 41-46
-are the remaining pre-existing roadmap.
+In build-plan order. Features 1-25 are shipped; 26 is next. Items 26-34 are
+the Floko visual-parity port, page by page (static/placeholder content where
+Ren has no data yet); 35-43 wire real data behind it; 44-49 are the remaining
+pre-existing roadmap.
 
 1. ✅ **Auth and users** - email/password register/login, JWT, three roles.
 2. ✅ **Events** - host CRUD with draft/published/cancelled status, public listing and detail.
@@ -74,29 +75,34 @@ are the remaining pre-existing roadmap.
 21. ✅ **Forgot password** - password reset via email.
 22. ✅ **Discount codes** - per-event percent/fixed promo codes with max uses and expiry.
 23. ✅ **Waitlist** - per-ticket-type waitlist; everyone waiting is notified (email + in-app) when stock frees up.
-24. **Floko design system and header** - purple/magenta brand, CSS variables, dark mode, card styles, sticky header with nav, theme toggle, primary CTA.
-25. **Directory homepage** - Floko-style hero, richer EventCard, filter bar (search + category/region/price/format when data exists).
-26. **Event detail refresh** - booking card layout and clearer info hierarchy.
-27. **Categories and tags** - tag events so search and discovery can filter by category.
-28. **Room vibe** - event fields for room size, noise level, and style; shown on cards and the event page.
-29. **Event privacy** - private/unlisted (link-only or invite-only) vs public events.
-30. **City and region hubs** - city/region pages and filtering (optional).
-31. **Organiser followers** - follow organisers, alongside calendar follows.
-32. **Event comments** - comments on event pages with moderation.
-33. **Recurrence** - recurring event series.
-34. **Early bird pricing** - time-limited lower price on ticket types.
-35. **Fee modes** - pass-to-attendee vs absorb (optional low-fee display).
-36. **Groups directory** - groups listing and detail pages.
-37. **Venues directory** - venues listing and detail pages.
-38. **Blog** - simple blog listing and posts.
-39. **Friday digest** - newsletter signup and weekly digest emails.
-40. **Sponsors and advertise** - sponsor slots, logos, and advertise flow.
-41. **Payouts** - host payout tracking and status (or Stripe Connect onboarding).
-42. **Invoices** - downloadable invoices/receipts for completed orders.
-43. **Profile social links** - website and social links on profiles.
-44. **Add-ons** - optional purchasable extras attached to an event or order.
-45. **Invitations** - invite specific people to an event by email or link.
-46. **Message templates** - reusable templates for host-to-guest emails.
+24. ✅ **Floko design system and header** - brand tokens, `ren-*` classes, sticky header, theme toggle, "List an event" CTA.
+25. ✅ **Directory homepage** - hero, search, price/format filters, richer EventCard, upcoming events with `min_price`.
+26. **Homepage exact match** - Floko homepage layout, hero, filters, digest section and cards exactly; Ren data where it exists, placeholders elsewhere.
+    - 26a. **Homepage hero and directory** - fonts, hero, full filter row, exact EventCard, directory with Ren events.
+    - 26b. **Homepage lower sections** - digest card (visual only), sponsor banner and examples, value strip, founder story, Ren-true wording.
+27. **Event detail exact match** - Floko event page layout, booking card and sections exactly.
+28. **Groups page** - groups listing and detail pages (static UI first if needed).
+29. **Venues page** - venues listing and detail pages (static UI first if needed).
+30. **Blog** - blog listing and post pages.
+31. **Advertise and sponsors** - advertise page and sponsor sections.
+32. **Friday digest** - digest signup and page.
+33. **Organiser portal styling** - organiser login, dashboard and related pages in Floko's organiser UI.
+34. **Auth pages styling** - login, register, forgot/reset password.
+35. **Categories and tags** - real category data behind the category filters.
+36. **Room vibe** - room size, noise level and style fields; wire the existing filter UI.
+37. **City and region hubs** - city/region pages and real region filtering.
+38. **Event privacy** - private/unlisted (link-only or invite-only) vs public events.
+39. **Organiser followers** - follow organisers, alongside calendar follows.
+40. **Event comments** - comments on event pages with moderation.
+41. **Recurrence** - recurring event series.
+42. **Early bird pricing** - time-limited lower price on ticket types.
+43. **Fee modes** - pass-to-attendee vs absorb (optional low-fee display).
+44. **Payouts** - host payout tracking and status (or Stripe Connect onboarding).
+45. **Invoices** - downloadable invoices/receipts for completed orders.
+46. **Profile social links** - website and social links on profiles.
+47. **Add-ons** - optional purchasable extras attached to an event or order.
+48. **Invitations** - invite specific people to an event by email or link.
+49. **Message templates** - reusable templates for host-to-guest emails.
 
 ## Data model
 
@@ -182,9 +188,10 @@ features extend them through idempotent scripts in `backend/scripts/`.
 
 - Avatars and event images on local disk under `backend/uploads/`; models store the URL.
 
-> Planned data (category/tags, room vibe, privacy, and later items) is not
-> defined in the plans; each `/feature` spec defines it via the model +
-> idempotent script pattern.
+> Planned data (categories, room vibe, privacy, regions, and later items) is
+> not defined in the plans; each `/feature` spec defines it via the model +
+> idempotent script pattern. Visual-parity pages use static/placeholder content
+> until the data exists.
 
 ## Tech stack
 
@@ -205,18 +212,18 @@ features extend them through idempotent scripts in `backend/scripts/`.
 
 ## UI/UX
 
-Public pages are moving toward the Floko Events directory style while keeping
-Ren's information architecture and routes. Host tools stay under `/dashboard`,
-open to every signed-in user.
+Every public page must match Floko Events exactly: Floko is the pixel-level
+visual target, not an inspiration. Keep Ren's backend, routes, auth and data
+model; where Floko shows sections or filters Ren has no data for, build the
+same UI with static/placeholder content and wire real data later.
 
 - Brand: purple/magenta (`#8b2cf5` / `#741de0` / `#d93879`) with gradient CTAs
 - CSS variables for light and dark surfaces; light/dark theme persisted
-- Sticky header with clear nav, theme toggle, and a primary "list event" CTA
-- Richer card-based directory homepage with filters; cleaner event detail and booking card
-- Reuse existing Tailwind and Nuxt components; no new CSS framework
-- Reference: the partner's `floko-events` codebase at `blueprint/reference/floko-events/`
-  (gitignored, local only) - UI and feature inspiration only, ported into Nuxt + FastAPI.
-  Not a switch to Next.js + Supabase.
+- Sticky header, hero layouts, filter rows, card styles and section structure copied from Floko, with the same spacing, typography treatment and component patterns
+- Header may keep Ren's wordmark and "List an event"; all other public UI matches Floko
+- Host tools stay under `/dashboard` but adopt Floko's organiser/admin styling where equivalents exist
+- Reuse Tailwind and Nuxt; no new CSS framework. Port the UI into Vue; do not copy Next.js or Supabase code
+- References: live https://floko-events.vercel.app; local (gitignored) `blueprint/reference/floko-events/`
 
 Routes:
 
@@ -247,15 +254,18 @@ Routes:
 
 ## Open questions
 
-- **Stale plan text** - project-plan §3 says "Already shipped (1–22)" and omits Waitlist (Feature 23); it calls Categories and tags "already Feature 27" (correct again after the renumber) and points to "pre-existing roadmap items (23–31)", which are now 29 and 41-46. §4 lists waitlist as future data, but it shipped.
-- **Optional Floko items** - §3 calls 30-40 "optional later items", and 30 says "skip if you stay fully general". Decide before each reaches the top of the list.
-- **Fee modes (35) vs monetization** - pass-to-attendee vs absorb presumes a platform fee, but §6 monetization is still undecided.
-- **Organiser followers (31)** - §2 says the `organizer` role no longer gates anything; "organiser" here presumably means any host. Confirm.
-- **Groups (36) vs calendars** - groups overlap the existing calendars; the boundary needs defining.
-- **Uploads on ECS** - §8 requires persistent storage for `uploads/`, but uploads go to local container disk, which ECS does not persist. No volume or object store is named.
+- **Placeholder content vs Floko content** - parity pages need copy, images and sections Ren has no data for. The plan says "static/placeholder", but Floko's own copy, community photos, logos and UK-networking positioning are Floko's; confirm whether Ren may reuse them (partner permission) or must use its own placeholders.
+- **Inert placeholder filters** - Floko's homepage has region, category, noise and size filters, a digest card, sponsors and featured events. Until 35-37 ship, decide whether placeholder filters are hidden, disabled, or visible-but-inert.
+- **Nav destinations** - Floko's header links to Groups, Venues, Digest, Blog, Advertise and Organiser Portal; Ren's header keeps its own links. Decide whether the nav changes as pages 28-33 land.
+- **Typography** - "same typography treatment" implies Floko's Inter / Plus Jakarta Sans fonts, which Ren does not load yet.
+- **Fee modes (43) vs monetization** - pass-to-attendee vs absorb presumes a platform fee; §6 monetization is still undecided.
+- **Organiser followers (39)** - the `organizer` role no longer gates anything; "organiser" presumably means any host. Confirm.
+- **Groups (28) vs calendars** - groups overlap the existing calendars; define the boundary.
+- **Uploads on ECS** - §8 requires persistent storage for `uploads/`, but uploads go to local container disk, which ECS does not persist.
 - **Production env handling** - §8 names env vars but not where production secrets live.
-- **Payouts (41)** - plain tracking vs Stripe Connect onboarding is still open; it changes the money flow.
-- **Invitations vs co-hosts** - Feature 45 invitations overlap email-based host invites and the invite-only option in Feature 29 privacy.
+- **Payouts (44)** - plain tracking vs Stripe Connect onboarding is still open.
+- **Invitations vs co-hosts** - Feature 48 overlaps email-based host invites and invite-only privacy (38).
 - **Unconfirmed TODOs** in project-plan: problem statement (§1), monetization (§6).
-- **Pending migrations** - production must run `scripts.add_user_password_reset`, `scripts.add_discount_codes`, and `scripts.add_waitlist` before deploying 21-23.
+- **Pending migrations** - production must run `scripts.add_user_password_reset`, `scripts.add_discount_codes` and `scripts.add_waitlist` if not already done.
+- **Public data exposure** - the public hosts endpoint returns invited hosts' emails, and `GET /events/{id}` serves drafts; candidates for `/fix`.
 - **Table name** - project-plan §4 lists `faq_items`; the model table is `event_faq_items`.

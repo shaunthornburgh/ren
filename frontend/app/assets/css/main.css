@@ -5,6 +5,8 @@
 /* Brand tokens (Floko-inspired). Light values on :root, dark on html.dark —
    Ren keeps Tailwind's `dark` class strategy. Features build on these names. */
 :root {
+  --font-sans: 'Inter';
+  --font-display: 'Plus Jakarta Sans';
   --bg-page: #ffffff;
   --bg-hero-top: #faf5ff;
   --bg-hero-bottom: #f5edff;
