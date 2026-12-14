@@ -2,6 +2,109 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Brand tokens (Floko-inspired). Light values on :root, dark on html.dark —
+   Ren keeps Tailwind's `dark` class strategy. Features build on these names. */
+:root {
+  --bg-page: #ffffff;
+  --bg-hero-top: #faf5ff;
+  --bg-hero-bottom: #f5edff;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f8f7fc;
+  --bg-tint: #f5edff;
+  --bg-tint-strong: #ede0ff;
+  --border: #ebe6f4;
+  --border-strong: #d8cef0;
+  --ink: #111827;
+  --ink-secondary: #4b5563;
+  --ink-muted: #6b7280;
+  --purple: #8b2cf5;
+  --purple-dark: #741de0;
+  --magenta: #d93879;
+  --gradient-brand: linear-gradient(95deg, #8b2cf5 0%, #b832a8 52%, #d93879 100%);
+  --gradient-cta: linear-gradient(95deg, #8b2cf5 0%, #a82cd6 60%, #d93879 100%);
+  --shadow-sm: 0 1px 3px rgba(17, 24, 39, 0.05);
+  --shadow-md: 0 8px 24px rgba(107, 33, 168, 0.08);
+  --shadow-lg: 0 16px 40px rgba(17, 24, 39, 0.12);
+}
+
+html.dark {
+  --bg-page: #0c0a14;
+  --bg-hero-top: #171128;
+  --bg-hero-bottom: #110d1e;
+  --bg-surface: #151221;
+  --bg-subtle: #1d1830;
+  --bg-tint: #23193b;
+  --bg-tint-strong: #2e204f;
+  --border: #2a2440;
+  --border-strong: #3d345c;
+  --ink: #f9fafb;
+  --ink-secondary: #cbd5e1;
+  --ink-muted: #94a3b8;
+  --purple: #a855f7;
+  --purple-dark: #9333ea;
+  --magenta: #ec4899;
+  --gradient-brand: linear-gradient(95deg, #a855f7 0%, #d946ef 50%, #f43f8e 100%);
+  --gradient-cta: linear-gradient(95deg, #9333ea 0%, #c026d3 55%, #e11d74 100%);
+  --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.42);
+  --shadow-lg: 0 18px 46px rgba(0, 0, 0, 0.55);
+
+  /* Keep the page background consistent before content paints. */
+  background-color: #0c0a14;
+}
+
+@layer components {
+  .ren-card {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .ren-card-elevated {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-md);
+  }
+
+  .ren-subtle {
+    background-color: var(--bg-subtle);
+    border: 1px solid var(--border);
+  }
+
+  .ren-tint {
+    background-color: var(--bg-tint);
+    border: 1px solid var(--border-strong);
+  }
+
+  .ren-input {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-strong);
+    color: var(--ink);
+  }
+
+  .ren-input:focus {
+    outline: none;
+    border-color: var(--purple);
+    box-shadow: 0 0 0 3px rgba(139, 44, 245, 0.16);
+  }
+
+  .ren-gradient-bg {
+    background: var(--gradient-cta);
+  }
+
+  .ren-gradient-text {
+    background: var(--gradient-brand);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .ren-hero-wash {
+    background: linear-gradient(180deg, var(--bg-hero-top) 0%, var(--bg-hero-bottom) 100%);
+    border-bottom: 1px solid var(--border);
+  }
+}
+
 /* Hide the scrollbar on horizontal tab strips (from the original theme). */
 .no-scrollbar::-webkit-scrollbar {
   display: none;
@@ -9,9 +112,4 @@
 .no-scrollbar {
   -ms-overflow-style: none; /* IE and Edge */
   scrollbar-width: none; /* Firefox */
-}
-
-/* Keep the page background consistent in dark mode before content paints. */
-html.dark {
-  background-color: #111827; /* gray-900 */
 }

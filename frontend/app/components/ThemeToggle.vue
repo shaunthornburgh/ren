@@ -1,6 +1,7 @@
 <script setup lang="ts">
-// Toggles the `dark` class on <html> and persists the choice, mirroring the
-// original theme's main.js behaviour.
+// Toggles the `dark` class on <html> and persists the choice. Both modes are
+// stored explicitly so an OS dark preference can't override a light choice on
+// reload; the pre-paint script in nuxt.config.ts reads the same key.
 const isDark = ref(false)
 
 onMounted(() => {
@@ -8,15 +9,13 @@ onMounted(() => {
 })
 
 function toggle() {
-  const html = document.documentElement
-  if (html.classList.contains('dark')) {
-    html.classList.remove('dark')
-    localStorage.removeItem('theme')
-    isDark.value = false
-  } else {
-    html.classList.add('dark')
-    localStorage.theme = 'dark'
-    isDark.value = true
+  const next = !isDark.value
+  document.documentElement.classList.toggle('dark', next)
+  isDark.value = next
+  try {
+    localStorage.theme = next ? 'dark' : 'light'
+  } catch {
+    // Storage can be unavailable (private mode); the toggle still works.
   }
 }
 </script>
@@ -24,17 +23,11 @@ function toggle() {
 <template>
   <button
     type="button"
-    aria-label="Toggle dark mode"
-    class="relative w-6 h-6 text-gray-500 transition duration-200 hover:opacity-70"
+    :aria-label="isDark ? 'Switch to light mode' : 'Switch to dark mode'"
+    class="inline-flex items-center justify-center border rounded-full w-9 h-9 transition-colors hover:bg-[var(--bg-subtle)]"
+    style="border-color: var(--border-strong); color: var(--ink-secondary)"
     @click="toggle"
   >
-    <!-- moon (shown in light mode) -->
-    <span class="absolute inline-flex w-full h-full dark:opacity-0">
-      <svg xmlns="http://www.w3.org/2000/svg" class="w-full h-full" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" /></svg>
-    </span>
-    <!-- sun (shown in dark mode) -->
-    <span class="relative inline-flex w-full h-full opacity-0 dark:opacity-100 dark:text-gray-500">
-      <svg xmlns="http://www.w3.org/2000/svg" class="w-full h-full" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" /></svg>
-    </span>
+    <i class="text-lg bx" :class="isDark ? 'bx-sun' : 'bx-moon'" aria-hidden="true"></i>
   </button>
 </template>

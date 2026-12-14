@@ -1,6 +1,7 @@
 <script setup lang="ts">
 const { isAuthenticated, user, logout } = useAuth()
 const router = useRouter()
+const route = useRoute()
 
 const open = ref(false) // mobile menu
 
@@ -20,94 +21,149 @@ const nav = computed(() => {
   return links
 })
 
+const CREATE_EVENT = '/dashboard/events/new'
+
+// Home is active only on exactly `/`; other links on a path-prefix match.
+function isActive(to: string) {
+  if (to === '/') return route.path === '/'
+  return route.path === to || route.path.startsWith(`${to}/`)
+}
+
+function linkClass(to: string) {
+  return isActive(to)
+    ? 'bg-[var(--bg-tint)] text-brand-purple-dark dark:text-purple-300'
+    : 'text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink)]'
+}
+
 function signOut() {
   logout()
   open.value = false
   router.push('/')
 }
+
+// Close the mobile menu on navigation and on Escape.
+watch(() => route.fullPath, () => {
+  open.value = false
+})
+
+function onKeydown(e: KeyboardEvent) {
+  if (open.value && e.key === 'Escape') open.value = false
+}
+
+onMounted(() => document.addEventListener('keydown', onKeydown))
+onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
 </script>
 
 <template>
-  <header class="max-w-full bg-purple-50 dark:bg-gray-900">
-    <div class="container max-w-screen-xl px-4 mx-auto">
-      <div class="relative flex items-center justify-between py-5 dark:text-gray-50">
-        <!-- logo -->
-        <div>
-          <NuxtLink to="/" class="flex items-center space-x-3 text-xl font-bold">
-            <span class="flex items-center justify-center w-8 h-8 text-white bg-purple-600 rounded-lg">
-              <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z" /></svg>
-            </span>
-            <span>ren</span>
-          </NuxtLink>
-        </div>
+  <header
+    class="sticky top-0 z-40 border-b backdrop-blur-md"
+    style="background-color: color-mix(in srgb, var(--bg-surface) 90%, transparent); border-color: var(--border)"
+  >
+    <div class="flex items-center justify-between h-16 max-w-6xl gap-3 px-4 mx-auto sm:px-6">
+      <!-- wordmark -->
+      <NuxtLink
+        to="/"
+        aria-label="Ren home"
+        class="flex items-center gap-2.5 text-xl font-bold shrink-0 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple"
+      >
+        <span class="flex items-center justify-center w-8 h-8 text-white rounded-lg ren-gradient-bg">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z" /></svg>
+        </span>
+        <span>ren</span>
+      </NuxtLink>
 
-        <!-- desktop nav -->
-        <div class="hidden md:block">
-          <div class="flex space-x-8">
-            <NuxtLink
-              v-for="link in nav"
-              :key="link.to"
-              :to="link.to"
-              class="block font-semibold transition duration-200 hover:text-purple-600"
-              active-class="text-purple-600"
-            >{{ link.label }}</NuxtLink>
-          </div>
-        </div>
+      <!-- desktop nav -->
+      <nav class="items-center hidden gap-1 lg:flex" aria-label="Main navigation">
+        <NuxtLink
+          v-for="link in nav"
+          :key="link.to"
+          :to="link.to"
+          :aria-current="isActive(link.to) ? 'page' : undefined"
+          class="px-3 py-2 text-sm font-medium transition-colors rounded-full whitespace-nowrap"
+          :class="linkClass(link.to)"
+        >{{ link.label }}</NuxtLink>
+      </nav>
 
-        <div class="flex items-center space-x-3">
-          <ThemeToggle />
+      <div class="flex items-center gap-2">
+        <ThemeToggle />
 
-          <NotificationBell v-if="isAuthenticated" />
+        <NotificationBell v-if="isAuthenticated" />
 
-          <!-- account menu -->
-          <AccountMenu v-if="isAuthenticated" />
-          <NuxtLink
-            v-else
-            to="/login"
-            class="hidden px-5 py-2 font-semibold text-center text-white transition duration-200 bg-purple-600 rounded-full md:block hover:bg-purple-700"
-          >Sign in</NuxtLink>
+        <NuxtLink
+          :to="CREATE_EVENT"
+          class="hidden sm:inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold text-white shadow-sm transition-transform hover:scale-[1.01] active:scale-[0.99] ren-gradient-bg"
+        >
+          <i class="text-base bx bx-plus-circle" aria-hidden="true"></i>
+          <span>List an event</span>
+        </NuxtLink>
 
-          <!-- mobile menu -->
-          <div class="md:hidden">
-            <button
-              class="flex items-center justify-center w-10 h-10 transition duration-200 rounded hover:bg-purple-100 dark:hover:bg-gray-700"
-              aria-label="Open menu"
-              @click="open = true"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" class="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
-              </svg>
-            </button>
-            <div
-              v-show="open"
-              class="absolute left-0 z-20 w-full p-4 bg-white shadow-lg top-20 rounded-xl dark:bg-gray-800"
-              @click="open = false"
-            >
-              <NuxtLink
-                v-for="link in nav"
-                :key="link.to"
-                :to="link.to"
-                class="block px-3 py-2 font-semibold transition duration-200 rounded-md hover:text-purple-600 hover:bg-purple-50 dark:hover:bg-gray-700 dark:hover:text-purple-400"
-              >{{ link.label }}</NuxtLink>
-              <NuxtLink
-                v-if="isAuthenticated"
-                to="/account"
-                class="block px-3 py-2 font-semibold transition duration-200 rounded-md hover:text-purple-600 hover:bg-purple-50 dark:hover:bg-gray-700 dark:hover:text-purple-400"
-              >Settings</NuxtLink>
-              <button
-                v-if="isAuthenticated"
-                class="block w-full px-3 py-2 mt-2 font-semibold text-center text-white transition duration-200 bg-purple-600 rounded-md hover:bg-purple-700"
-                @click="signOut"
-              >Sign out</button>
-              <NuxtLink
-                v-else
-                to="/login"
-                class="block px-3 py-2 mt-2 font-semibold text-center text-white transition duration-200 bg-purple-600 rounded-md hover:bg-purple-700"
-              >Sign in</NuxtLink>
-            </div>
-          </div>
-          <!-- end mobile menu -->
-        </div>
+        <AccountMenu v-if="isAuthenticated" />
+        <NuxtLink
+          v-else
+          to="/login"
+          class="hidden px-4 py-2 text-sm font-semibold border rounded-full lg:inline-flex transition-colors hover:bg-[var(--bg-subtle)]"
+          style="border-color: var(--border-strong); color: var(--ink)"
+        >Sign in</NuxtLink>
+
+        <!-- mobile menu button -->
+        <button
+          type="button"
+          class="inline-flex items-center justify-center border rounded-full lg:hidden w-9 h-9 transition-colors hover:bg-[var(--bg-subtle)]"
+          style="border-color: var(--border-strong); color: var(--ink)"
+          :aria-label="open ? 'Close menu' : 'Open menu'"
+          :aria-expanded="open"
+          aria-controls="mobile-menu"
+          @click="open = !open"
+        >
+          <i class="text-xl bx" :class="open ? 'bx-x' : 'bx-menu'" aria-hidden="true"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- mobile menu panel -->
+    <div
+      v-show="open"
+      id="mobile-menu"
+      class="px-4 py-3 space-y-1 border-t lg:hidden"
+      style="background-color: var(--bg-surface); border-color: var(--border)"
+    >
+      <nav aria-label="Mobile navigation" class="space-y-1">
+        <NuxtLink
+          v-for="link in nav"
+          :key="link.to"
+          :to="link.to"
+          :aria-current="isActive(link.to) ? 'page' : undefined"
+          class="block rounded-xl px-3.5 py-2.5 text-sm font-medium"
+          :class="linkClass(link.to)"
+        >{{ link.label }}</NuxtLink>
+        <NuxtLink
+          v-if="isAuthenticated"
+          to="/account"
+          class="block rounded-xl px-3.5 py-2.5 text-sm font-medium"
+          :class="linkClass('/account')"
+        >Settings</NuxtLink>
+      </nav>
+      <div class="pt-2 space-y-2">
+        <NuxtLink
+          :to="CREATE_EVENT"
+          class="flex items-center justify-center w-full gap-2 px-4 py-2.5 text-sm font-semibold text-white rounded-full ren-gradient-bg"
+        >
+          <i class="text-base bx bx-plus-circle" aria-hidden="true"></i>
+          <span>List an event</span>
+        </NuxtLink>
+        <button
+          v-if="isAuthenticated"
+          type="button"
+          class="block w-full px-4 py-2.5 text-sm font-semibold border rounded-full transition-colors hover:bg-[var(--bg-subtle)]"
+          style="border-color: var(--border-strong); color: var(--ink)"
+          @click="signOut"
+        >Sign out</button>
+        <NuxtLink
+          v-else
+          to="/login"
+          class="block w-full px-4 py-2.5 text-sm font-semibold text-center border rounded-full transition-colors hover:bg-[var(--bg-subtle)]"
+          style="border-color: var(--border-strong); color: var(--ink)"
+        >Sign in</NuxtLink>
       </div>
     </div>
   </header>

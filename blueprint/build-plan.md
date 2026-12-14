@@ -1,11 +1,13 @@
 # Build Plan
 
-Seeded by `/adopt`. Items 1-15 are already shipped (from git history and the
-code); items 16 onward are the roadmap.
+Seeded by `/adopt`. Items 1–23 are already shipped. Items 24+ are the roadmap.
+The Floko UI + key feature port is prioritised first, then the remaining
+pre-existing items.
 
-Run `/feature` to spec the next unchecked item, or `/feature 16` to pick one.
-Keep completed items checked and append new features as the project grows.
-Do not renumber completed features; their archived specs refer to those IDs.
+Run `/feature` to spec the next unchecked item, or `/feature 24` to start the
+Floko design system. Keep completed items checked and append new features as
+the project grows. Do not renumber completed features; their archived specs
+refer to those IDs.
 
 ## Your features
 
@@ -32,13 +34,26 @@ Do not renumber completed features; their archived specs refer to those IDs.
 - [x] 21. **Forgot password** - password reset flow via email
 - [x] 22. **Discount codes** - organizer-created promo codes that reduce ticket price at checkout
 - [x] 23. **Waitlist** - allow attendees to join a waitlist when an event or ticket type is sold out
-- [ ] 24. **Payouts** - organizer payout tracking and status (or Stripe Connect onboarding if you go that route)
-- [ ] 25. **Invoices** - downloadable invoices/receipts for completed orders
-- [ ] 26. **Event privacy** - private/unlisted events (link-only or invite-only) vs public
+- [x] 24. **Floko design system and header** - purple/magenta brand, CSS variables, dark mode, card styles, sticky header with nav, theme toggle, and primary CTA
+- [ ] 25. **Directory homepage** - Floko-style hero, richer EventCard, filter bar (search + category/region/price/format when data exists)
+- [ ] 26. **Event detail refresh** - booking card layout and clearer info hierarchy matching Floko
 - [ ] 27. **Categories and tags** - tag events so search and discovery can filter by category
-- [ ] 28. **Profile social links** - add website and social links to user profiles
-- [ ] 29. **Add-ons** - optional purchasable extras (e.g. paddle board, merch) attached to an event or order
-- [ ] 30. **Invitations** - invite specific people to an event (email or link)
-- [ ] 31. **Message templates** - reusable message templates for organizer-to-guest emails
-> TODO (confirm): roadmap order is a guess; reorder 16-19 to the order you want
-> to build them.
+- [ ] 28. **Room vibe** - event fields for room size, noise level, and style; display on cards and event page
+- [ ] 29. **Event privacy** - private/unlisted events (link-only or invite-only) vs public
+- [ ] 30. **City and region hubs** - city/region pages and filtering (optional; skip if you stay fully general)
+- [ ] 31. **Organiser followers** - follow organisers (in addition to existing calendar follows)
+- [ ] 32. **Event comments** - comments on event pages with moderation
+- [ ] 33. **Recurrence** - recurring event series
+- [ ] 34. **Early bird pricing** - time-limited lower price on ticket types
+- [ ] 35. **Fee modes** - pass-to-attendee vs absorb (and optional low-fee display)
+- [ ] 36. **Groups directory** - groups listing and detail pages
+- [ ] 37. **Venues directory** - venues listing and detail pages
+- [ ] 38. **Blog** - simple blog listing and posts
+- [ ] 39. **Friday digest** - newsletter signup and weekly digest emails
+- [ ] 40. **Sponsors and advertise** - sponsor slots, logos, and advertise flow
+- [ ] 41. **Payouts** - organizer payout tracking and status (or Stripe Connect onboarding if you go that route)
+- [ ] 42. **Invoices** - downloadable invoices/receipts for completed orders
+- [ ] 43. **Profile social links** - add website and social links to user profiles
+- [ ] 44. **Add-ons** - optional purchasable extras (e.g. paddle board, merch) attached to an event or order
+- [ ] 45. **Invitations** - invite specific people to an event (email or link)
+- [ ] 46. **Message templates** - reusable message templates for organizer-to-guest emails

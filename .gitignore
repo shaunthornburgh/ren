@@ -8,3 +8,6 @@ __pycache__/
 
 # Uploaded files (avatars, etc.) — served locally in dev
 backend/uploads/
+
+# Local design reference (partner Floko codebase) — not part of Ren
+blueprint/reference/floko-events/
