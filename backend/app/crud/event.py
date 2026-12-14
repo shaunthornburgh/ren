@@ -118,15 +118,36 @@ def get_multi(
     limit: int = 100,
     status: EventStatus | None = None,
     organizer_id: int | None = None,
+    upcoming_after: datetime | None = None,
 ) -> Sequence[Event]:
-    """List events, optionally filtered by status and/or organizer."""
+    """List events, optionally filtered by status and/or organizer.
+
+    ``upcoming_after`` keeps only events that end after that instant, so an
+    event in progress still counts as upcoming.
+    """
     stmt = select(Event)
     if status is not None:
         stmt = stmt.where(Event.status == status)
     if organizer_id is not None:
         stmt = stmt.where(Event.organizer_id == organizer_id)
-    stmt = stmt.order_by(Event.start_datetime).offset(skip).limit(limit)
+    if upcoming_after is not None:
+        stmt = stmt.where(Event.end_datetime > upcoming_after)
+    stmt = (
+        stmt.order_by(Event.start_datetime, Event.id).offset(skip).limit(limit)
+    )
     return db.scalars(stmt).all()
+
+
+def min_prices(db: Session, event_ids: Sequence[int]) -> dict[int, Decimal]:
+    """Lowest ticket-type price per event; events without types are absent."""
+    if not event_ids:
+        return {}
+    rows = db.execute(
+        select(TicketType.event_id, func.min(TicketType.price))
+        .where(TicketType.event_id.in_(event_ids))
+        .group_by(TicketType.event_id)
+    ).all()
+    return {event_id: price for event_id, price in rows}
 
 
 def get_multi_for_admin(

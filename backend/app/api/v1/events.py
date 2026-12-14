@@ -1,4 +1,5 @@
 import logging
+from datetime import datetime, timezone
 from typing import Annotated
 
 import stripe
@@ -33,6 +34,7 @@ from app.models.user import User, UserRole
 from app.schemas.event import (
     EventAnalytics,
     EventCreate,
+    EventListRead,
     EventRead,
     EventUpdate,
     OrganizerEventRead,
@@ -261,18 +263,32 @@ def create_event(
     return event
 
 
-@router.get("", response_model=list[EventRead])
+@router.get("", response_model=list[EventListRead])
 def list_events(
     db: Annotated[Session, Depends(get_db)],
     skip: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=100)] = 100,
-) -> list[Event]:
-    """List published events. Public, no authentication required."""
-    return list(
-        crud.event.get_multi(
-            db, skip=skip, limit=limit, status=EventStatus.PUBLISHED
-        )
+    upcoming: bool = False,
+) -> list[EventListRead]:
+    """List published events with each one's lowest ticket price.
+
+    Public, no authentication required. ``upcoming=true`` keeps only events
+    that have not ended yet.
+    """
+    events = crud.event.get_multi(
+        db,
+        skip=skip,
+        limit=limit,
+        status=EventStatus.PUBLISHED,
+        upcoming_after=datetime.now(timezone.utc) if upcoming else None,
     )
+    prices = crud.event.min_prices(db, [e.id for e in events])
+    return [
+        EventListRead.model_validate(e).model_copy(
+            update={"min_price": prices.get(e.id)}
+        )
+        for e in events
+    ]
 
 
 @router.get("/me", response_model=list[OrganizerEventRead])

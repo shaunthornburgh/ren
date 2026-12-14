@@ -64,6 +64,12 @@ export interface EventRead {
   updated_at: string
 }
 
+// Public listing entry (GET /events): lowest ticket price as a decimal
+// string, or null when the event has no ticket types yet.
+export interface EventListRead extends EventRead {
+  min_price: string | null
+}
+
 // Any event plus its organizer's display name (GET /admin/events).
 export interface AdminEventRead extends EventRead {
   organizer_name: string

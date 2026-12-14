@@ -139,6 +139,13 @@ class EventRead(EventBase):
     updated_at: datetime
 
 
+class EventListRead(EventRead):
+    """Public listing entry: the event plus its lowest ticket price, or
+    ``None`` when it has no ticket types yet."""
+
+    min_price: Decimal | None = None
+
+
 class OrganizerEventRead(EventRead):
     """Event plus aggregate sales stats, for the organizer dashboard."""
 

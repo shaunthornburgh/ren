@@ -35,7 +35,7 @@ refer to those IDs.
 - [x] 22. **Discount codes** - organizer-created promo codes that reduce ticket price at checkout
 - [x] 23. **Waitlist** - allow attendees to join a waitlist when an event or ticket type is sold out
 - [x] 24. **Floko design system and header** - purple/magenta brand, CSS variables, dark mode, card styles, sticky header with nav, theme toggle, and primary CTA
-- [ ] 25. **Directory homepage** - Floko-style hero, richer EventCard, filter bar (search + category/region/price/format when data exists)
+- [x] 25. **Directory homepage** - Floko-style hero, richer EventCard, filter bar (search + category/region/price/format when data exists)
 - [ ] 26. **Event detail refresh** - booking card layout and clearer info hierarchy matching Floko
 - [ ] 27. **Categories and tags** - tag events so search and discovery can filter by category
 - [ ] 28. **Room vibe** - event fields for room size, noise level, and style; display on cards and event page

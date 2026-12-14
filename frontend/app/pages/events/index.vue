@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { EventRead } from '~/types/api'
+import type { EventListRead } from '~/types/api'
 
 const { apiFetch } = useApi()
 const route = useRoute()
@@ -9,8 +9,8 @@ const tab = ref<'all' | 'upcoming' | 'past'>('all')
 
 const { data: events, pending } = await useAsyncData(
   'events-list',
-  () => apiFetch<EventRead[]>('/events', { params: { limit: 100 } }),
-  { server: false, default: () => [] as EventRead[] },
+  () => apiFetch<EventListRead[]>('/events', { params: { limit: 100 } }),
+  { server: false, default: () => [] as EventListRead[] },
 )
 
 const now = () => new Date()
