@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from app import crud
 from app.core import email
 from app.core import stripe as stripe_service
+from app.api.v1.waitlist import notify_waitlist
 from app.deps import get_current_active_user, get_db
 from app.models.event import EventStatus
 from app.models.order import OrderStatus
@@ -150,7 +151,13 @@ async def stripe_webhook(
         "checkout.session.async_payment_failed",
     ):
         if order_id is not None:
-            crud.order.release(db, order_id=order_id)
+            released = crud.order.release(db, order_id=order_id)
+            if released is not None:
+                notify_waitlist(
+                    db,
+                    background_tasks,
+                    [item.ticket_type_id for item in released.items],
+                )
     else:
         logger.debug("Ignoring unhandled Stripe event type: %s", event_type)
 

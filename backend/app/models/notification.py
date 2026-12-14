@@ -23,6 +23,7 @@ class NotificationType(str, enum.Enum):
     """Kinds of notification the system can raise."""
 
     EVENT_PUBLISHED = "event_published"
+    WAITLIST_AVAILABLE = "waitlist_available"
 
 
 class Notification(Base):

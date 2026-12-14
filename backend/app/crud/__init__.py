@@ -12,6 +12,7 @@ from app.crud import (
     ticket,
     ticket_type,
     user,
+    waitlist,
 )
 
 __all__ = [
@@ -28,4 +29,5 @@ __all__ = [
     "ticket",
     "ticket_type",
     "user",
+    "waitlist",
 ]

@@ -3,6 +3,7 @@ import type {
   AgendaItemRead,
   CheckoutSessionRead,
   DiscountCheckRead,
+  MyWaitlistRead,
   EventAccessRead,
   EventRead,
   FaqItemRead,
@@ -54,6 +55,58 @@ const { data: access } = await useAsyncData(
   },
   { server: false, default: () => noAccess },
 )
+
+// ---- waitlist ----
+// Sold-out ticket types the signed-in user is waiting for.
+const waitlisted = ref<number[]>([])
+const waitlistBusy = ref<number | null>(null)
+const waitlistErrors = reactive<Record<number, string>>({})
+
+const canWaitlist = computed(() => {
+  const event = data.value?.event
+  return !!event && event.status === 'published' && new Date(event.start_datetime) > new Date()
+})
+
+async function loadWaitlist() {
+  if (!isAuthenticated.value) {
+    waitlisted.value = []
+    return
+  }
+  try {
+    const mine = await apiFetch<MyWaitlistRead>(`/events/${eventId}/waitlist/me`)
+    waitlisted.value = mine.ticket_type_ids
+  } catch {
+    // Not critical: the buttons still work, and an error shows if they fail.
+  }
+}
+
+onMounted(loadWaitlist)
+watch(isAuthenticated, loadWaitlist)
+
+async function toggleWaitlist(t: TicketTypeRead) {
+  delete waitlistErrors[t.id]
+  if (!isAuthenticated.value) {
+    router.push({ path: '/login', query: { redirect: route.fullPath } })
+    return
+  }
+  const joined = waitlisted.value.includes(t.id)
+  waitlistBusy.value = t.id
+  try {
+    await apiFetch(`/events/${eventId}/ticket-types/${t.id}/waitlist`, {
+      method: joined ? 'DELETE' : 'POST',
+    })
+    waitlisted.value = joined
+      ? waitlisted.value.filter((id) => id !== t.id)
+      : [...waitlisted.value, t.id]
+  } catch (e: any) {
+    waitlistErrors[t.id] =
+      typeof e?.data?.detail === 'string'
+        ? e.data.detail
+        : 'Could not update the waitlist. Please try again.'
+  } finally {
+    waitlistBusy.value = null
+  }
+}
 
 // Registration answers keyed by question id.
 const answers = reactive<Record<number, string>>({})
@@ -423,8 +476,36 @@ async function buy() {
                   </div>
                 </div>
 
+                <!-- sold out: waitlist instead of the stepper -->
+                <div
+                  v-if="t.quantity_available <= 0 && canWaitlist"
+                  class="flex flex-col items-end gap-1 text-right"
+                >
+                  <p v-if="waitlisted.includes(t.id)" class="text-sm font-medium" role="status">
+                    You're on the waitlist
+                  </p>
+                  <button
+                    type="button"
+                    class="px-4 py-2 text-sm font-semibold transition duration-200 border rounded-full disabled:opacity-50 hover:bg-white dark:border-gray-600 dark:hover:bg-gray-700"
+                    :class="waitlisted.includes(t.id) ? '' : 'text-purple-600 border-purple-200 dark:text-purple-400'"
+                    :disabled="waitlistBusy === t.id"
+                    :aria-describedby="waitlistErrors[t.id] ? `waitlist-error-${t.id}` : undefined"
+                    @click="toggleWaitlist(t)"
+                  >
+                    <span v-if="waitlistBusy === t.id">Saving…</span>
+                    <span v-else-if="waitlisted.includes(t.id)">Leave</span>
+                    <span v-else>Join waitlist</span>
+                  </button>
+                  <p
+                    v-if="waitlistErrors[t.id]"
+                    :id="`waitlist-error-${t.id}`"
+                    role="alert"
+                    class="text-sm text-red-500"
+                  >{{ waitlistErrors[t.id] }}</p>
+                </div>
+
                 <!-- quantity stepper -->
-                <div class="flex items-center space-x-3">
+                <div v-else class="flex items-center space-x-3">
                   <button
                     type="button"
                     class="flex items-center justify-center w-8 h-8 text-lg font-bold transition duration-200 bg-white border rounded-full disabled:opacity-40 hover:bg-purple-50 dark:bg-gray-700 dark:border-gray-600 dark:hover:bg-gray-600"

@@ -2,6 +2,7 @@
 import type {
   TicketTypeCreate,
   TicketTypeRead,
+  WaitlistCountRead,
 } from '~/types/api'
 
 const props = defineProps<{ eventId: number }>()
@@ -14,6 +15,24 @@ const { data: ticketTypes, pending, refresh } = await useAsyncData(
   () => apiFetch<TicketTypeRead[]>(`/events/${props.eventId}/ticket-types`),
   { server: false, default: () => [] as TicketTypeRead[] },
 )
+
+// How many people wait on each sold-out type. Managers only; a failure just
+// hides the counts.
+const { data: waitCounts, refresh: refreshWaitCounts } = await useAsyncData(
+  `event-${props.eventId}-waitlist-counts`,
+  async () => {
+    try {
+      return await apiFetch<WaitlistCountRead[]>(`/events/${props.eventId}/waitlist`)
+    } catch {
+      return [] as WaitlistCountRead[]
+    }
+  },
+  { server: false, default: () => [] as WaitlistCountRead[] },
+)
+
+function waitingFor(id: number): number {
+  return waitCounts.value.find((c) => c.ticket_type_id === id)?.waiting ?? 0
+}
 
 // Form state doubles for create and edit; `editingId` decides which.
 const editingId = ref<number | null>(null)
@@ -102,7 +121,8 @@ async function save() {
         body: payload,
       })
     }
-    await refresh()
+    // Raising stock notifies and clears the waitlist, so reload both.
+    await Promise.all([refresh(), refreshWaitCounts()])
     cancel()
   } catch (e: any) {
     formError.value =
@@ -143,6 +163,9 @@ async function save() {
           <div class="mt-1 text-sm text-gray-400">
             <span class="font-bold text-purple-600 dark:text-purple-400">{{ formatPrice(tt.price) }}</span>
             · {{ tt.quantity_available }} available · max {{ tt.max_per_order }}/order
+            <span v-if="waitingFor(tt.id) > 0" class="font-medium text-gray-600 dark:text-gray-300">
+              · {{ waitingFor(tt.id) }} waiting
+            </span>
           </div>
         </div>
         <button

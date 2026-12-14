@@ -99,6 +99,19 @@ class PasswordResetEmail:
     expires_minutes: int
 
 
+@dataclass
+class WaitlistEmail:
+    """Tickets are back for one ticket type. Plain data for a background task.
+
+    ``recipients`` holds ``(email, name)`` for each person who was waiting.
+    """
+
+    event_id: int
+    event_title: str
+    ticket_type_name: str
+    recipients: list[tuple[str, str | None]]
+
+
 def _text_body(msg: EmailMessage) -> str:
     """Return the plain-text part of a message (multipart-safe)."""
     if msg.is_multipart():
@@ -461,3 +474,53 @@ def send_password_reset_email(data: PasswordResetEmail) -> None:
         return
     sent = _deliver(msg)
     logger.info("[email] password-reset: %s.", "delivered" if sent else "failed")
+
+
+def build_waitlist_email(
+    data: WaitlistEmail, *, to: str, name: str | None
+) -> EmailMessage:
+    """Compose the "tickets are available again" email (text and HTML)."""
+    esc = html_lib.escape
+    event_url = f"{settings.FRONTEND_URL}/events/{data.event_id}"
+    greeting = f"Hi {name}," if name else "Hi,"
+    lead = (
+        f"{data.ticket_type_name} tickets for {data.event_title} are available "
+        "again. They go to whoever books first, so book soon if you still want one."
+    )
+    note = "You've been taken off the waitlist. If it sells out again, you can rejoin."
+    text = "\n".join([greeting, "", lead, "", event_url, "", note]) + "\n"
+    html = (
+        f"<p>{esc(greeting)}</p>"
+        f"<p>{esc(lead)}</p>"
+        f'<p><a href="{esc(event_url)}" '
+        'style="display:inline-block;padding:10px 18px;background:#7c3aed;'
+        'color:#fff;border-radius:9999px;text-decoration:none">Book tickets</a></p>'
+        f'<p style="color:#6b7280">{esc(note)}</p>'
+    )
+    msg = EmailMessage()
+    msg["From"] = f"{settings.EMAILS_FROM_NAME} <{settings.EMAILS_FROM_EMAIL}>"
+    msg["To"] = to
+    msg["Subject"] = f"Tickets available: {data.event_title}"
+    msg.set_content(text)
+    msg.add_alternative(html, subtype="html")
+    return msg
+
+
+def send_waitlist_emails(batches: list[WaitlistEmail]) -> None:
+    """Email everyone who was waiting. Designed to run in a background task.
+
+    Never raises; logs counts only.
+    """
+    for data in batches:
+        sent = 0
+        for to, name in data.recipients:
+            try:
+                sent += _deliver(build_waitlist_email(data, to=to, name=name))
+            except Exception:  # noqa: BLE001 - best-effort; log and move on.
+                logger.error("[email] Could not send a waitlist email")
+        logger.info(
+            "[email] waitlist batch for event %s: %d/%d delivered.",
+            data.event_id,
+            sent,
+            len(data.recipients),
+        )

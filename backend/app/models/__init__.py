@@ -16,6 +16,7 @@ from app.models.registration_question import (
 from app.models.ticket import Ticket, TicketStatus
 from app.models.ticket_type import TicketType
 from app.models.user import User, UserRole
+from app.models.waitlist_entry import WaitlistEntry
 
 __all__ = [
     "AgendaItem",
@@ -43,4 +44,5 @@ __all__ = [
     "TicketType",
     "User",
     "UserRole",
+    "WaitlistEntry",
 ]

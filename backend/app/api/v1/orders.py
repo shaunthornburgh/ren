@@ -27,6 +27,7 @@ from app.crud.order import (
     QuantityExceedsMaxError,
     TicketTypeNotFoundError,
 )
+from app.api.v1.waitlist import notify_waitlist
 from app.deps import get_current_active_user, get_db
 from app.models.order import Order, OrderStatus
 from app.models.user import User
@@ -83,6 +84,9 @@ def refund_order_for_event(
 
     background_tasks.add_task(
         email.send_refund_email, crud.order.get_refund_email(db, result=result)
+    )
+    notify_waitlist(
+        db, background_tasks, [item.ticket_type_id for item in result.order.items]
     )
     return RefundRead(
         order_id=result.order.id,

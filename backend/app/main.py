@@ -24,6 +24,7 @@ from app.api.v1 import (
     questions,
     tickets,
     users,
+    waitlist,
 )
 from app.core.config import settings
 from app.core.database import Base, engine
@@ -98,6 +99,7 @@ app.include_router(notifications.router, prefix=settings.API_V1_PREFIX)
 app.include_router(questions.router, prefix=settings.API_V1_PREFIX)
 app.include_router(tickets.router, prefix=settings.API_V1_PREFIX)
 app.include_router(users.router, prefix=settings.API_V1_PREFIX)
+app.include_router(waitlist.router, prefix=settings.API_V1_PREFIX)
 app.include_router(orders.router, prefix=settings.API_V1_PREFIX)
 app.include_router(payments.router, prefix=settings.API_V1_PREFIX)
 app.include_router(check_in.router, prefix=settings.API_V1_PREFIX)

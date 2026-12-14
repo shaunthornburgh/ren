@@ -266,6 +266,19 @@ export interface DiscountCheckRead {
   amount: string
 }
 
+// ---- Waitlist ----
+
+// Which of an event's ticket types the signed-in user is waiting for.
+export interface MyWaitlistRead {
+  ticket_type_ids: number[]
+}
+
+// How many people wait on one ticket type (event managers only).
+export interface WaitlistCountRead {
+  ticket_type_id: number
+  waiting: number
+}
+
 // A single line in a purchase request.
 export interface OrderItemCreate {
   ticket_type_id: number
@@ -469,7 +482,7 @@ export interface FollowState {
 
 // ---- Notifications ----
 
-export type NotificationType = 'event_published'
+export type NotificationType = 'event_published' | 'waitlist_available'
 
 export interface NotificationRead {
   id: number

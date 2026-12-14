@@ -1,9 +1,10 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app import crud
+from app.api.v1.waitlist import notify_waitlist
 from app.deps import get_current_active_user, get_db, load_manageable_event
 from app.models.event import Event
 from app.models.ticket_type import TicketType
@@ -74,8 +75,12 @@ def update_ticket_type(
     ticket_type_in: TicketTypeUpdate,
     db: Annotated[Session, Depends(get_db)],
     current_user: Annotated[User, Depends(get_current_active_user)],
+    background_tasks: BackgroundTasks,
 ) -> TicketType:
-    """Update a ticket type. Event owner (or admin) only."""
+    """Update a ticket type. Event managers only.
+
+    Raising the quantity tells anyone on the waitlist that tickets are back.
+    """
     _get_owned_event(event_id, db, current_user)
     ticket_type = crud.ticket_type.get(db, id=ticket_type_id)
     if ticket_type is None or ticket_type.event_id != event_id:
@@ -83,6 +88,8 @@ def update_ticket_type(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Ticket type not found.",
         )
-    return crud.ticket_type.update(
+    updated = crud.ticket_type.update(
         db, db_obj=ticket_type, obj_in=ticket_type_in
     )
+    notify_waitlist(db, background_tasks, [updated.id])
+    return updated
