@@ -310,6 +310,28 @@ const CREATE_EVENT = '/dashboard/events/new'
 
     <!-- Main Content Container -->
     <div class="max-w-6xl px-4 py-8 mx-auto space-y-10 sm:px-6">
+      <!-- Friday Morning Digest Signup (visual only) -->
+      <HomeDigestCard />
+
+      <!-- Featured Events: Floko's three live featured listings, static until
+           Ren has a featured flag (Feature 31). Hidden while filtering, like Floko. -->
+      <section v-if="!hasActiveFilters" aria-labelledby="featured-heading" class="space-y-4">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 id="featured-heading" class="text-2xl font-bold tracking-tight">
+              Featured Networking Events
+            </h2>
+          </div>
+          <NuxtLink to="/advertise" class="text-xs font-semibold sm:text-sm text-brand-purple hover:underline">
+            Feature your group →
+          </NuxtLink>
+        </div>
+
+        <div class="grid gap-5 md:grid-cols-3">
+          <EventCard v-for="l in FEATURED_LISTINGS" :key="l.url" :listing="l" highlighted />
+        </div>
+      </section>
+
       <!-- Full Filterable Event Directory -->
       <section aria-labelledby="directory-heading" class="space-y-5">
         <div class="flex flex-wrap items-end justify-between gap-3">
@@ -328,7 +350,7 @@ const CREATE_EVENT = '/dashboard/events/new'
             class="inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs sm:text-sm font-semibold transition-colors hover:bg-[var(--bg-subtle)]"
             style="border-color: var(--border-strong)"
           >
-            <span>Running a group? List your event</span>
+            <span>Running a group? List free</span>
             <i class="text-base bx bx-right-arrow-alt text-brand-purple" aria-hidden="true"></i>
           </NuxtLink>
         </div>
@@ -361,12 +383,108 @@ const CREATE_EVENT = '/dashboard/events/new'
             <NuxtLink
               :to="CREATE_EVENT"
               class="px-4 py-2 text-sm font-semibold text-white rounded-full ren-gradient-bg"
-            >List an event</NuxtLink>
+            >List an Event Free</NuxtLink>
           </div>
         </div>
 
         <div v-else class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           <EventCard v-for="ev in filteredEvents" :key="ev.id" :event="ev" />
+        </div>
+      </section>
+
+      <!-- Visual Sponsor & Showcase Examples -->
+      <SponsorExamples />
+
+      <!-- Organiser Value Strip (Ren-true copy) -->
+      <section class="p-6 rounded-3xl sm:p-8 ren-card-elevated">
+        <div class="grid gap-6 md:grid-cols-3">
+          <div class="space-y-1.5">
+            <span class="inline-block rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+              £0 to list
+            </span>
+            <h3 class="text-base font-bold">Free events stay free</h3>
+            <p class="text-sm leading-relaxed" style="color: var(--ink-secondary)">
+              Publishing an event costs nothing, and free events stay £0 for your guests.
+            </p>
+          </div>
+          <div class="space-y-1.5">
+            <span class="inline-block rounded-full px-2.5 py-0.5 text-xs font-bold bg-[var(--bg-tint)] text-brand-purple-dark dark:text-[#d8b4fe]">
+              Stripe checkout
+            </span>
+            <h3 class="text-base font-bold">Direct ticketing with QR check-in</h3>
+            <p class="text-sm leading-relaxed" style="color: var(--ink-secondary)">
+              Sell paid tickets through secure Stripe checkout. Guests get QR tickets by email, and you scan them in at the door.
+            </p>
+          </div>
+          <div class="space-y-1.5">
+            <span class="inline-block rounded-full px-2.5 py-0.5 text-xs font-bold bg-pink-50 text-brand-magenta dark:bg-pink-950/50 dark:text-pink-300">
+              Exeter &amp; Devon First
+            </span>
+            <h3 class="text-base font-bold">Regional B2B Discovery</h3>
+            <p class="text-sm leading-relaxed" style="color: var(--ink-secondary)">
+              Purpose-built for UK SME owners, with no nightclub gigs or yoga classes burying your
+              networking event.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Founder Story: Why Ren Exists -->
+      <section
+        aria-labelledby="why-ren-heading"
+        class="relative p-6 overflow-hidden rounded-3xl sm:p-8 lg:p-10 ren-card-elevated"
+      >
+        <div class="max-w-3xl space-y-5">
+          <div class="inline-flex items-center gap-2 rounded-full bg-[var(--bg-tint)] px-3 py-1 text-xs font-semibold uppercase tracking-wider text-brand-purple-dark dark:text-[#d8b4fe]">
+            <span>Why Ren Exists</span>
+          </div>
+
+          <h2 id="why-ren-heading" class="text-2xl font-extrabold tracking-tight sm:text-3xl" style="color: var(--ink)">
+            Built by a keen networker, for real local connections
+          </h2>
+
+          <p class="text-sm leading-relaxed sm:text-base" style="color: var(--ink-secondary)">
+            So many business owners kept asking me which local networking events were actually
+            worth going to. I have always loved networking, and Devon and the UK are full of
+            brilliant breakfasts, lunches, and peer groups, but they are scattered across dozens
+            of separate websites and LinkedIn posts. I built Ren so anyone can see what
+            is on locally in one simple place, understand the vibe of the room before walking in,
+            and book without the usual clutter.
+          </p>
+
+          <div
+            class="flex flex-col gap-4 pt-5 border-t sm:flex-row sm:items-center sm:justify-between"
+            style="border-color: var(--border)"
+          >
+            <div class="flex items-center gap-3">
+              <div
+                aria-hidden="true"
+                class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border bg-[var(--bg-tint)] text-sm font-extrabold text-brand-purple-dark dark:text-[#d8b4fe]"
+                style="border-color: var(--border-strong)"
+              >
+                ND
+              </div>
+              <div>
+                <p class="text-sm font-bold" style="color: var(--ink)">Nicky Dunn</p>
+                <p class="text-xs" style="color: var(--ink-muted)">Founder of Ren (Exeter, Devon)</p>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center text-sm font-semibold gap-x-5 gap-y-2">
+              <NuxtLink to="/about" class="inline-flex items-center gap-1.5 text-brand-purple-dark hover:underline dark:text-[#d8b4fe]">
+                <span>Read more about Ren</span>
+                <i class="text-base bx bx-right-arrow-alt" aria-hidden="true"></i>
+              </NuxtLink>
+              <NuxtLink
+                :to="CREATE_EVENT"
+                class="inline-flex items-center gap-1.5 transition-colors hover:text-brand-purple-dark"
+                style="color: var(--ink-secondary)"
+              >
+                <span>List an event free</span>
+                <i class="text-base bx bx-right-arrow-alt" aria-hidden="true"></i>
+              </NuxtLink>
+            </div>
+          </div>
         </div>
       </section>
     </div>

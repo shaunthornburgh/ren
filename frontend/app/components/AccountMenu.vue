@@ -71,6 +71,29 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocClick))
         >
           <i class="text-lg bx bx-user"></i> View profile
         </NuxtLink>
+        <!-- The header nav now mirrors Floko, so Ren's own pages live here. -->
+        <NuxtLink
+          to="/my-tickets"
+          class="flex items-center gap-3 px-4 py-2.5 text-sm font-medium transition duration-150 hover:bg-purple-50 dark:hover:bg-gray-700/50"
+          @click="close"
+        >
+          <i class="text-lg bx bx-purchase-tag"></i> My Tickets
+        </NuxtLink>
+        <NuxtLink
+          to="/dashboard"
+          class="flex items-center gap-3 px-4 py-2.5 text-sm font-medium transition duration-150 hover:bg-purple-50 dark:hover:bg-gray-700/50"
+          @click="close"
+        >
+          <i class="text-lg bx bx-grid-alt"></i> Dashboard
+        </NuxtLink>
+        <NuxtLink
+          v-if="user?.role === 'admin'"
+          to="/admin"
+          class="flex items-center gap-3 px-4 py-2.5 text-sm font-medium transition duration-150 hover:bg-purple-50 dark:hover:bg-gray-700/50"
+          @click="close"
+        >
+          <i class="text-lg bx bx-shield-quarter"></i> Admin
+        </NuxtLink>
         <NuxtLink
           to="/account"
           class="flex items-center gap-3 px-4 py-2.5 text-sm font-medium transition duration-150 hover:bg-purple-50 dark:hover:bg-gray-700/50"

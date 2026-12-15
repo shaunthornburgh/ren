@@ -91,3 +91,66 @@ export function formatGBP(
   }
   return `£${pounds.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 }
+
+// Floko's three live "Featured Networking Events" (checked 2026-12-14), shown
+// as static listings until Ren has a featured flag (Feature 31). They are
+// external listings with no Ren page, so their links go to the organiser.
+export interface FeaturedListing {
+  title: string
+  summary: string
+  category: string
+  format: 'in_person' | 'online'
+  startIso: string
+  endIso: string
+  where: string
+  organiser: string
+  vibe: string
+  pricePence: number
+  image: string
+  url: string
+}
+
+export const FEATURED_LISTINGS: FeaturedListing[] = [
+  {
+    title: 'The Really Useful Network - Exeter',
+    summary: 'Join us at The RUN - a refreshing, low-pressure business network focused on real support, collaboration, and growth.',
+    category: 'Morning Events',
+    format: 'in_person',
+    startIso: '2026-12-11T09:00:00Z',
+    endIso: '2026-12-11T11:00:00Z',
+    where: 'Exeter Racecourse, Exeter',
+    organiser: 'The Really Useful Network',
+    vibe: 'Lively buzz · Medium (15-40) · Relaxed open chat',
+    pricePence: 3000,
+    image: '/images/sponsors/run-event-banner.jpg',
+    url: 'https://www.eventbrite.co.uk/o/the-really-useful-network-90282815603',
+  },
+  {
+    title: 'Coffee & Connect December',
+    summary: "This month's guest speaker is Tamar HR, specialist in helping businesses across the South West to get the best from their employees.",
+    category: 'Breakfast & Coffee',
+    format: 'in_person',
+    startIso: '2026-12-15T08:30:00Z',
+    endIso: '2026-12-15T09:30:00Z',
+    where: 'Exeter Science Park, Exeter',
+    organiser: 'Exeter Science Park',
+    vibe: 'Lively buzz · Medium (15-40) · Relaxed open chat',
+    pricePence: 500,
+    image: '/images/events/featured-coffee-connect.jpg',
+    url: 'https://www.eventbrite.co.uk/o/exeter-science-park-51128631533',
+  },
+  {
+    title: 'Exeter Notworking Networking February 2027',
+    summary: 'For our 25th NETWORKING event, we’re heading back to The Stand Off in Exeter on Thurs 11th Feb, the very spot where it all kicked off.',
+    category: 'Afternoon Events',
+    format: 'in_person',
+    startIso: '2027-02-11T14:30:00Z',
+    endIso: '2027-02-11T18:00:00Z',
+    where: 'The Stand Off, Exeter',
+    organiser: 'Notworking Networking',
+    vibe: 'Loud bar / social · Big Room (40+) · Relaxed open chat',
+    pricePence: 3000,
+    image: '/images/events/featured-notworking.webp',
+    url: 'https://nwclub.co.uk/',
+  },
+]

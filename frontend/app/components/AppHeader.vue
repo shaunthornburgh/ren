@@ -1,29 +1,27 @@
 <script setup lang="ts">
-const { isAuthenticated, user, logout } = useAuth()
+const { isAuthenticated, logout } = useAuth()
 const router = useRouter()
 const route = useRoute()
 
 const open = ref(false) // mobile menu
 
-const nav = computed(() => {
-  const links = [
-    { label: 'Home', to: '/' },
-    { label: 'Events', to: '/events' },
-    { label: 'My Tickets', to: '/my-tickets' },
-  ]
-  // Any signed-in user can host, so everyone gets the dashboard.
-  if (isAuthenticated.value) {
-    links.push({ label: 'Dashboard', to: '/dashboard' })
-  }
-  if (user.value?.role === 'admin') {
-    links.push({ label: 'Admin', to: '/admin' })
-  }
-  return links
-})
+// Floko's nav, in Floko's order. Groups, Venues, Friday Digest, Blog and
+// Advertise are "coming soon" placeholder pages until Features 28-32 build
+// them. Organiser Portal is Ren's dashboard (signed-out users go to login).
+// My Tickets, Dashboard and Admin live in the account menu.
+const nav = [
+  { label: 'Events', to: '/' },
+  { label: 'Groups', to: '/groups' },
+  { label: 'Venues', to: '/venues' },
+  { label: 'Friday Digest', to: '/digest' },
+  { label: 'Blog', to: '/blog' },
+  { label: 'Advertise', to: '/advertise' },
+  { label: 'Organiser Portal', to: '/dashboard' },
+]
 
 const CREATE_EVENT = '/dashboard/events/new'
 
-// Home is active only on exactly `/`; other links on a path-prefix match.
+// Events (`/`) is active only on exactly `/`; others on a path-prefix match.
 function isActive(to: string) {
   if (to === '/') return route.path === '/'
   return route.path === to || route.path.startsWith(`${to}/`)
@@ -73,13 +71,13 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
       </NuxtLink>
 
       <!-- desktop nav -->
-      <nav class="items-center hidden gap-1 lg:flex" aria-label="Main navigation">
+      <nav class="items-center hidden gap-0.5 xl:gap-1 lg:flex" aria-label="Main navigation">
         <NuxtLink
           v-for="link in nav"
           :key="link.to"
           :to="link.to"
           :aria-current="isActive(link.to) ? 'page' : undefined"
-          class="px-3 py-2 text-sm font-medium transition-colors rounded-full whitespace-nowrap"
+          class="px-2.5 xl:px-3 py-2 text-sm font-medium transition-colors rounded-full whitespace-nowrap"
           :class="linkClass(link.to)"
         >{{ link.label }}</NuxtLink>
       </nav>
@@ -94,16 +92,12 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
           class="hidden sm:inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold text-white shadow-sm transition-transform hover:scale-[1.01] active:scale-[0.99] ren-gradient-bg"
         >
           <i class="text-base bx bx-plus-circle" aria-hidden="true"></i>
-          <span>List an event</span>
+          <span>List Free</span>
         </NuxtLink>
 
+        <!-- Floko has no sign-in button; signed-out users reach login via
+             Organiser Portal or when booking. -->
         <AccountMenu v-if="isAuthenticated" />
-        <NuxtLink
-          v-else
-          to="/login"
-          class="hidden px-4 py-2 text-sm font-semibold border rounded-full lg:inline-flex transition-colors hover:bg-[var(--bg-subtle)]"
-          style="border-color: var(--border-strong); color: var(--ink)"
-        >Sign in</NuxtLink>
 
         <!-- mobile menu button -->
         <button
@@ -136,12 +130,15 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
           class="block rounded-xl px-3.5 py-2.5 text-sm font-medium"
           :class="linkClass(link.to)"
         >{{ link.label }}</NuxtLink>
-        <NuxtLink
-          v-if="isAuthenticated"
-          to="/account"
-          class="block rounded-xl px-3.5 py-2.5 text-sm font-medium"
-          :class="linkClass('/account')"
-        >Settings</NuxtLink>
+        <template v-if="isAuthenticated">
+          <NuxtLink
+            v-for="link in [{ label: 'My Tickets', to: '/my-tickets' }, { label: 'Settings', to: '/account' }]"
+            :key="link.to"
+            :to="link.to"
+            class="block rounded-xl px-3.5 py-2.5 text-sm font-medium"
+            :class="linkClass(link.to)"
+          >{{ link.label }}</NuxtLink>
+        </template>
       </nav>
       <div class="pt-2 space-y-2">
         <NuxtLink
@@ -149,7 +146,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
           class="flex items-center justify-center w-full gap-2 px-4 py-2.5 text-sm font-semibold text-white rounded-full ren-gradient-bg"
         >
           <i class="text-base bx bx-plus-circle" aria-hidden="true"></i>
-          <span>List an event</span>
+          <span>List Your Event Free</span>
         </NuxtLink>
         <button
           v-if="isAuthenticated"
@@ -158,12 +155,6 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
           style="border-color: var(--border-strong); color: var(--ink)"
           @click="signOut"
         >Sign out</button>
-        <NuxtLink
-          v-else
-          to="/login"
-          class="block w-full px-4 py-2.5 text-sm font-semibold text-center border rounded-full transition-colors hover:bg-[var(--bg-subtle)]"
-          style="border-color: var(--border-strong); color: var(--ink)"
-        >Sign in</NuxtLink>
       </div>
     </div>
   </header>

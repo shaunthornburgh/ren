@@ -36,9 +36,9 @@ refer to those IDs.
 - [x] 23. **Waitlist** - allow attendees to join a waitlist when an event or ticket type is sold out
 - [x] 24. **Floko design system and header** - purple/magenta brand, CSS variables, dark mode, card styles, sticky header with nav, theme toggle, and primary CTA
 - [x] 25. **Directory homepage** - Floko-style hero, richer EventCard, filter bar (search + category/region/price/format when data exists)
-- [ ] 26. **Homepage exact match** - port the Floko homepage layout, hero, filters, digest section, and cards exactly; use Ren data where it exists and static/placeholder content elsewhere
+- [x] 26. **Homepage exact match** - port the Floko homepage layout, hero, filters, digest section, and cards exactly; use Ren data where it exists and static/placeholder content elsewhere
   - [x] 26a. **Homepage hero and directory** - fonts, Floko hero (copy, photo collage, search), full filter row, exact EventCard, directory section with Ren events
-  - [ ] 26b. **Homepage lower sections** - digest signup card (visual only), sponsor banner, sponsor examples, value strip, founder story, with Ren-true wording
+  - [x] 26b. **Homepage lower sections** - digest signup card (visual only), sponsor banner, sponsor examples, value strip, founder story, with Ren-true wording
 - [ ] 27. **Event detail exact match** - port the Floko event page layout, booking card, and sections exactly
 - [ ] 28. **Groups page** - Groups listing and detail pages matching Floko (static UI first if needed)
 - [ ] 29. **Venues page** - Venues listing and detail pages matching Floko (static UI first if needed)
