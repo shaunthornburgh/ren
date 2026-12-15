@@ -1,8 +1,9 @@
 # Project Plan
 
 > Seeded by `/adopt` from the existing codebase plus a short interview. Updated
-> for full visual parity with Floko Events on every public page. Items marked
-> `> TODO (confirm)` are inferences; correct them before `/overview` if needed.
+> for full visual parity with Floko Events and a public rebrand from Ren to
+> Floko. Items marked `> TODO (confirm)` are inferences; correct them before
+> `/overview` if needed.
 
 ## 1. Problem - What problem are we solving?
 
@@ -11,8 +12,9 @@ tickets, and run the door, without the cost and complexity of large ticketing
 platforms. Attendees need one place to discover events, buy tickets, and keep
 track of the ones they hold.
 
-The public-facing experience must match Floko Events exactly (layout, spacing,
-colors, typography, components, and sections) while staying on the Ren stack.
+The public-facing product is Floko. Every public page must match Floko Events
+exactly (layout, spacing, colors, typography, components, and sections) while
+staying on the existing Nuxt + FastAPI stack.
 
 > TODO (confirm): problem statement inferred from the code and "independent
 > organizers" answer. Add anything specific (fees, UX, community focus).
@@ -26,7 +28,7 @@ colors, typography, components, and sections) while staying on the Ren stack.
 
 ## 3. Features - What does the MVP need?
 
-Already shipped (1–25):
+Already shipped (1–26):
 
 - Email/password registration and login with JWT and roles
 - User profiles with avatars and public profile pages
@@ -53,16 +55,23 @@ Already shipped (1–25):
 - Waitlist (Feature 23)
 - Floko design system and header (Feature 24)
 - Directory homepage (Feature 25)
+- Homepage exact match (Feature 26), including hero and directory (26a) and lower sections (26b)
 
 **Floko visual parity (current direction):**  
-Every public page in Ren must match the corresponding Floko Events page exactly.
+Every public page must match the corresponding Floko Events page exactly.
 Use the Floko codebase as the visual source of truth. Port the UI into Nuxt/Vue.
-Keep Ren’s backend, routes, auth, and data model. Where Floko has sections or
-filters Ren has no data for yet, build the same UI with static/placeholder
-content so the page matches, then wire real data in later features.
+Keep the existing backend, routes, auth, and data model. Where Floko has
+sections or filters with no data yet, use static/placeholder content so the page
+matches, then wire real data in later features.
 
-Page-by-page order (see `build-plan.md`):
-- Homepage exact match
+**Public name:** Floko. Feature 27 replaces the Ren wordmark, logo, and remaining
+public “Ren” copy with Floko. Routes and backend identifiers stay as they are.
+
+Claims that are not true for this product stay accurate even under the Floko
+name. Do not restore “3.5% + 35p”, “book without an account”, free external
+listings, or “Floko Events Ltd” company lines unless those become true.
+
+Page-by-page order after the rebrand (see `build-plan.md`):
 - Event detail exact match
 - Groups, Venues, Blog, Advertise, Digest pages
 - Organiser portal styling
@@ -107,25 +116,37 @@ The user confirmed this stack and structure are intentional. The Floko port stay
 > TODO (confirm): not established. Options include a per-ticket platform fee or
 > organizer subscription. Leave blank if not decided.
 
+Do not display Floko’s “3.5% + 35p” or “half the Eventbrite fee” claims until a
+fee model is decided and implemented.
+
 ## 7. UI/UX - How should this look and feel?
 
 Every public page must match Floko Events exactly. Floko is the pixel-level
 visual target, not an inspiration.
+
+Public product name and logo are Floko. Use the Floko logo and wordmark from
+the reference assets (`blueprint/reference/floko-events/public/brand/`). The
+header button reads “List Free”. Routes and backend identifiers stay as they
+are unless a later feature renames them.
 
 Target:
 - Purple/magenta brand (`#8b2cf5` / `#741de0` / `#d93879`) with gradient CTAs
 - CSS variables for light and dark surfaces
 - Sticky header, hero layouts, filter rows, card styles, and section structure copied from Floko
 - Same spacing, typography treatment, and component patterns
+- Inter and Plus Jakarta Sans
 - Persisted light/dark theme
+
+Copy that would be false for this product stays accurate (fees, guest checkout,
+free external listings, company registration). Visual parity does not require
+false claims.
 
 Reference:
 - Live: https://floko-events.vercel.app
 - Local (gitignored): `blueprint/reference/floko-events/`
 
-Header may keep Ren’s wordmark and “List an event”. All other public UI should
-match Floko. Organizer tools stay under `/dashboard` but should adopt Floko’s
-organiser/admin styling where equivalents exist.
+Organizer tools stay under `/dashboard` but should adopt Floko’s organiser/admin
+styling where equivalents exist.
 
 We reuse existing Tailwind and Nuxt. Do not introduce a new CSS framework.
 Do not copy Next.js or Supabase code — port the UI into Vue.

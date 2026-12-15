@@ -38,7 +38,7 @@ async function onSubmit() {
     <div class="w-full max-w-md p-8 space-y-6 border rounded-2xl dark:border-gray-800">
       <div class="space-y-2 text-center">
         <h1 class="text-3xl font-bold">Create your account</h1>
-        <p class="text-gray-500 dark:text-gray-400">Join Ren to discover events and book tickets.</p>
+        <p class="text-gray-500 dark:text-gray-400">Join Floko Events to discover events and book tickets.</p>
       </div>
 
       <form class="space-y-4" @submit.prevent="onSubmit">

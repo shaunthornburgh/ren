@@ -9,7 +9,7 @@
           <span>Live Example Placements</span>
         </span>
         <h2 class="text-2xl font-extrabold tracking-tight sm:text-3xl">
-          See how your business stands out on Ren
+          See how your business stands out on Floko
         </h2>
         <p class="text-sm" style="color: var(--ink-secondary)">
           Real-format previews across all four Devon slots: Friday morning round-up headline
@@ -167,7 +167,7 @@
               </div>
 
               <div class="pt-1">
-                <!-- /groups doesn't exist yet (Feature 28). -->
+                <!-- /groups doesn't exist yet (Feature 29). -->
                 <span :class="staticCtaClass">
                   <span>View group &amp; upcoming dates</span>
                   <i class="text-sm bx bx-right-arrow-alt" aria-hidden="true"></i>

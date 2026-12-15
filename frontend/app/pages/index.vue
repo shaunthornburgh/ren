@@ -2,7 +2,7 @@
 import type { EventListRead } from '~/types/api'
 
 // Port of the Floko Events homepage hero + directory. Ren events have no
-// region/category/noise/room-size data yet (Features 35-37), so those filters
+// region/category/noise/room-size data yet (Features 36-38), so those filters
 // treat them as null and only "All" matches.
 const { apiFetch } = useApi()
 
@@ -314,7 +314,7 @@ const CREATE_EVENT = '/dashboard/events/new'
       <HomeDigestCard />
 
       <!-- Featured Events: Floko's three live featured listings, static until
-           Ren has a featured flag (Feature 31). Hidden while filtering, like Floko. -->
+           Ren has a featured flag (Feature 32). Hidden while filtering, like Floko. -->
       <section v-if="!hasActiveFilters" aria-labelledby="featured-heading" class="space-y-4">
         <div class="flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -429,14 +429,14 @@ const CREATE_EVENT = '/dashboard/events/new'
         </div>
       </section>
 
-      <!-- Founder Story: Why Ren Exists -->
+      <!-- Founder Story: Why Floko Exists -->
       <section
         aria-labelledby="why-ren-heading"
         class="relative p-6 overflow-hidden rounded-3xl sm:p-8 lg:p-10 ren-card-elevated"
       >
         <div class="max-w-3xl space-y-5">
           <div class="inline-flex items-center gap-2 rounded-full bg-[var(--bg-tint)] px-3 py-1 text-xs font-semibold uppercase tracking-wider text-brand-purple-dark dark:text-[#d8b4fe]">
-            <span>Why Ren Exists</span>
+            <span>Why Floko Exists</span>
           </div>
 
           <h2 id="why-ren-heading" class="text-2xl font-extrabold tracking-tight sm:text-3xl" style="color: var(--ink)">
@@ -447,7 +447,7 @@ const CREATE_EVENT = '/dashboard/events/new'
             So many business owners kept asking me which local networking events were actually
             worth going to. I have always loved networking, and Devon and the UK are full of
             brilliant breakfasts, lunches, and peer groups, but they are scattered across dozens
-            of separate websites and LinkedIn posts. I built Ren so anyone can see what
+            of separate websites and LinkedIn posts. I built Floko Events so anyone can see what
             is on locally in one simple place, understand the vibe of the room before walking in,
             and book without the usual clutter.
           </p>
@@ -466,13 +466,13 @@ const CREATE_EVENT = '/dashboard/events/new'
               </div>
               <div>
                 <p class="text-sm font-bold" style="color: var(--ink)">Nicky Dunn</p>
-                <p class="text-xs" style="color: var(--ink-muted)">Founder of Ren (Exeter, Devon)</p>
+                <p class="text-xs" style="color: var(--ink-muted)">Founder of Floko Events (Exeter, Devon)</p>
               </div>
             </div>
 
             <div class="flex flex-wrap items-center text-sm font-semibold gap-x-5 gap-y-2">
               <NuxtLink to="/about" class="inline-flex items-center gap-1.5 text-brand-purple-dark hover:underline dark:text-[#d8b4fe]">
-                <span>Read more about Ren</span>
+                <span>Read more about Floko</span>
                 <i class="text-base bx bx-right-arrow-alt" aria-hidden="true"></i>
               </NuxtLink>
               <NuxtLink

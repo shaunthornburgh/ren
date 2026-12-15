@@ -1,6 +1,6 @@
 <template>
   <!-- Port of Floko's NewsletterCard. Visual only until the Friday digest
-       (Feature 32) exists: submitting sends and stores nothing. -->
+       (Feature 33) exists: submitting sends and stores nothing. -->
   <section aria-labelledby="digest-heading" class="p-6 rounded-3xl sm:p-8 ren-tint">
     <div class="grid gap-6 lg:grid-cols-12 lg:items-center">
       <div class="space-y-2 lg:col-span-6">

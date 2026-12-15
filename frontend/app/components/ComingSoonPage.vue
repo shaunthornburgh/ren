@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// Placeholder for Floko nav pages Ren hasn't built yet (Features 28-32).
+// Placeholder for Floko nav pages Ren hasn't built yet (Features 29-33).
 const props = defineProps<{ title: string; blurb: string }>()
-useHead({ title: () => `${props.title} · Ren` })
+useHead({ title: () => props.title })
 </script>
 
 <template>

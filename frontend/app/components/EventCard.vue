@@ -5,7 +5,7 @@ import type { FeaturedListing } from '~/utils/directory'
 // Port of the Floko Events card. Pass either a Ren `event` (listing pages add
 // `min_price`; calendar and profile pages don't, so they show no price badge)
 // or a static Floko `listing` (homepage Featured block). Ren events have no
-// category, organiser or room-vibe data yet (Features 35-37), so they show
+// category, organiser or room-vibe data yet (Features 36-38), so they show
 // neutral placeholders, and they're always booked directly on Ren.
 const props = defineProps<{
   event?: EventRead & { min_price?: string | null }
@@ -73,7 +73,7 @@ const v = computed<CardView>(() => {
     start: e.start_datetime,
     end: e.end_datetime,
     where: e.is_online ? 'Online' : e.location || 'Location TBA',
-    organiser: 'Ren organiser',
+    organiser: 'Event organiser',
     vibe: 'Room vibe coming soon',
     price: Number.isFinite(pounds) ? priceFromPence(Math.round(pounds * 100)) : null,
   }

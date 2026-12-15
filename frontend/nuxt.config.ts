@@ -28,18 +28,38 @@ export default defineNuxtConfig({
   app: {
     head: {
       htmlAttrs: { lang: 'en' },
-      title: 'Ren — Discover & book event tickets',
+      // Page titles become "<page> | Floko Events" via the titleTemplate in app.vue.
+      title: 'Floko Events | UK Business Networking Directory & Ticketing',
       meta: [
         { charset: 'utf-8' },
         { name: 'viewport', content: 'width=device-width, initial-scale=1' },
         {
           name: 'description',
           content:
-            'Ren is the easiest way to discover events and book tickets — ' +
-            'concerts, festivals, conferences and more.',
+            'Find local UK business networking events across Exeter, Devon, the South West ' +
+            'and online without the hunt. List free or sell tickets directly.',
+        },
+        { property: 'og:site_name', content: 'Floko Events' },
+        { property: 'og:title', content: 'Floko Events | UK Business Networking Directory & Ticketing' },
+        {
+          property: 'og:description',
+          content:
+            'Find local UK business networking events without the hunt. ' +
+            'Starting in Exeter & Devon, built for the UK.',
+        },
+        { property: 'og:type', content: 'website' },
+        { property: 'og:locale', content: 'en_GB' },
+        { property: 'og:image', content: '/og.png' },
+        { name: 'twitter:card', content: 'summary_large_image' },
+        { name: 'twitter:title', content: 'Floko Events | UK Business Networking' },
+        {
+          name: 'twitter:description',
+          content: 'Find UK business networking without the hunt. List free or sell tickets directly.',
         },
       ],
       link: [
+        { rel: 'icon', type: 'image/png', href: '/brand/floko-events-app-icon.png' },
+        { rel: 'apple-touch-icon', href: '/brand/floko-events-app-icon.png' },
         {
           rel: 'stylesheet',
           href: 'https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css',

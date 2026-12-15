@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Port of Floko's DigestRegionSelector (compact mode, as the homepage digest
 // card uses it): a multi-select dropdown, a 1-tap "Both Exeter & Bristol"
-// pill, and helper text. Visual only until the Friday digest (Feature 32).
+// pill, and helper text. Visual only until the Friday digest (Feature 33).
 const props = defineProps<{ validationError?: string }>()
 const selected = defineModel<string[]>({ required: true })
 

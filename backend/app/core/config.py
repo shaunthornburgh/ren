@@ -66,7 +66,7 @@ class Settings(BaseSettings):
     SMTP_PASSWORD: str = ""
     SMTP_TLS: bool = True
     EMAILS_FROM_EMAIL: str = "no-reply@ren.local"
-    EMAILS_FROM_NAME: str = "Ren"
+    EMAILS_FROM_NAME: str = "Floko Events"
 
     @field_validator("BACKEND_CORS_ORIGINS", mode="before")
     @classmethod

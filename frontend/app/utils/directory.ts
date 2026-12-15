@@ -93,7 +93,7 @@ export function formatGBP(
 }
 
 // Floko's three live "Featured Networking Events" (checked 2026-12-14), shown
-// as static listings until Ren has a featured flag (Feature 31). They are
+// as static listings until Ren has a featured flag (Feature 32). They are
 // external listings with no Ren page, so their links go to the organiser.
 export interface FeaturedListing {
   title: string

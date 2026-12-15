@@ -37,28 +37,29 @@ refer to those IDs.
 - [x] 24. **Floko design system and header** - purple/magenta brand, CSS variables, dark mode, card styles, sticky header with nav, theme toggle, and primary CTA
 - [x] 25. **Directory homepage** - Floko-style hero, richer EventCard, filter bar (search + category/region/price/format when data exists)
 - [x] 26. **Homepage exact match** - port the Floko homepage layout, hero, filters, digest section, and cards exactly; use Ren data where it exists and static/placeholder content elsewhere
-  - [x] 26a. **Homepage hero and directory** - fonts, Floko hero (copy, photo collage, search), full filter row, exact EventCard, directory section with Ren events
-  - [x] 26b. **Homepage lower sections** - digest signup card (visual only), sponsor banner, sponsor examples, value strip, founder story, with Ren-true wording
-- [ ] 27. **Event detail exact match** - port the Floko event page layout, booking card, and sections exactly
-- [ ] 28. **Groups page** - Groups listing and detail pages matching Floko (static UI first if needed)
-- [ ] 29. **Venues page** - Venues listing and detail pages matching Floko (static UI first if needed)
-- [ ] 30. **Blog** - Blog listing and post pages matching Floko
-- [ ] 31. **Advertise and sponsors** - Advertise page and sponsor sections matching Floko
-- [ ] 32. **Friday digest** - Digest signup and page matching Floko
-- [ ] 33. **Organiser portal styling** - Organiser login, dashboard, and related pages matching Floko’s organiser UI
-- [ ] 34. **Auth pages styling** - Login, register, forgot/reset password matching Floko’s look
-- [ ] 35. **Categories and tags** - tag events so category filters work with real data
-- [ ] 36. **Room vibe** - event fields for room size, noise level, and style; wire the existing filter UI
-- [ ] 37. **City and region hubs** - city/region pages and real region filtering
-- [ ] 38. **Event privacy** - private/unlisted events (link-only or invite-only) vs public
-- [ ] 39. **Organiser followers** - follow organisers (in addition to existing calendar follows)
-- [ ] 40. **Event comments** - comments on event pages with moderation
-- [ ] 41. **Recurrence** - recurring event series
-- [ ] 42. **Early bird pricing** - time-limited lower price on ticket types
-- [ ] 43. **Fee modes** - pass-to-attendee vs absorb (and optional low-fee display)
-- [ ] 44. **Payouts** - organizer payout tracking and status (or Stripe Connect onboarding if you go that route)
-- [ ] 45. **Invoices** - downloadable invoices/receipts for completed orders
-- [ ] 46. **Profile social links** - add website and social links to user profiles
-- [ ] 47. **Add-ons** - optional purchasable extras (e.g. paddle board, merch) attached to an event or order
-- [ ] 48. **Invitations** - invite specific people to an event (email or link)
-- [ ] 49. **Message templates** - reusable message templates for organizer-to-guest emails
+  - [x] 26a. **Homepage hero and directory** - Floko hero, photo collage, full filter row (region, category, price, format, date, noise, room size), Inter/Plus Jakarta fonts, and directory event cards
+  - [x] 26b. **Homepage lower sections** - Friday digest card, Featured Networking Events, sponsor examples, value strip, founder story, Floko-style footer, and coming-soon pages for nav/footer links
+- [x] 27. **Rebrand Ren to Floko** - replace the Ren wordmark, name, and remaining public “Ren” copy with Floko (header logo, footer, page titles, meta). Keep routes and backend names.
+- [ ] 28. **Event detail exact match** - port the Floko event page layout, booking card, and sections exactly
+- [ ] 29. **Groups page** - Groups listing and detail pages matching Floko (static UI first if needed)
+- [ ] 30. **Venues page** - Venues listing and detail pages matching Floko (static UI first if needed)
+- [ ] 31. **Blog** - Blog listing and post pages matching Floko
+- [ ] 32. **Advertise and sponsors** - Advertise page and sponsor sections matching Floko
+- [ ] 33. **Friday digest** - Digest signup and page matching Floko
+- [ ] 34. **Organiser portal styling** - Organiser login, dashboard, and related pages matching Floko’s organiser UI
+- [ ] 35. **Auth pages styling** - Login, register, forgot/reset password matching Floko’s look
+- [ ] 36. **Categories and tags** - tag events so category filters work with real data
+- [ ] 37. **Room vibe** - event fields for room size, noise level, and style; wire the existing filter UI
+- [ ] 38. **City and region hubs** - city/region pages and real region filtering
+- [ ] 39. **Event privacy** - private/unlisted events (link-only or invite-only) vs public
+- [ ] 40. **Organiser followers** - follow organisers (in addition to existing calendar follows)
+- [ ] 41. **Event comments** - comments on event pages with moderation
+- [ ] 42. **Recurrence** - recurring event series
+- [ ] 43. **Early bird pricing** - time-limited lower price on ticket types
+- [ ] 44. **Fee modes** - pass-to-attendee vs absorb (and optional low-fee display)
+- [ ] 45. **Payouts** - organizer payout tracking and status (or Stripe Connect onboarding if you go that route)
+- [ ] 46. **Invoices** - downloadable invoices/receipts for completed orders
+- [ ] 47. **Profile social links** - add website and social links to user profiles
+- [ ] 48. **Add-ons** - optional purchasable extras (e.g. paddle board, merch) attached to an event or order
+- [ ] 49. **Invitations** - invite specific people to an event (email or link)
+- [ ] 50. **Message templates** - reusable message templates for organizer-to-guest emails

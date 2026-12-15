@@ -6,7 +6,7 @@ const route = useRoute()
 const open = ref(false) // mobile menu
 
 // Floko's nav, in Floko's order. Groups, Venues, Friday Digest, Blog and
-// Advertise are "coming soon" placeholder pages until Features 28-32 build
+// Advertise are "coming soon" placeholder pages until Features 29-33 build
 // them. Organiser Portal is Ren's dashboard (signed-out users go to login).
 // My Tickets, Dashboard and Admin live in the account menu.
 const nav = [
@@ -58,16 +58,14 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
     style="background-color: color-mix(in srgb, var(--bg-surface) 90%, transparent); border-color: var(--border)"
   >
     <div class="flex items-center justify-between h-16 max-w-6xl gap-3 px-4 mx-auto sm:px-6">
-      <!-- wordmark -->
+      <!-- logo: dark ink in light mode, white ink in dark mode -->
       <NuxtLink
         to="/"
-        aria-label="Ren home"
-        class="flex items-center gap-2.5 text-xl font-bold shrink-0 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple"
+        aria-label="Floko Events home"
+        class="flex items-center shrink-0 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple"
       >
-        <span class="flex items-center justify-center w-8 h-8 text-white rounded-lg ren-gradient-bg">
-          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z" /></svg>
-        </span>
-        <span>ren</span>
+        <img src="/brand/floko-logo-nav-light.png" alt="Floko Events" width="142" height="36" class="w-auto h-8 sm:h-9 dark:hidden" />
+        <img src="/brand/floko-logo-nav-dark.png" alt="Floko Events" width="142" height="36" class="hidden w-auto h-8 sm:h-9 dark:block" />
       </NuxtLink>
 
       <!-- desktop nav -->
