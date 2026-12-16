@@ -1,7 +1,6 @@
 <script setup lang="ts">
-// Port of Floko's SiteFooter, with Ren-true wording where Floko's makes fee
-// or company claims. Links to pages Ren hasn't built yet go to "coming soon"
-// placeholders.
+// Port of Floko's SiteFooter, with Floko's exact copy. Links to pages Ren
+// hasn't built yet go to "coming soon" placeholders.
 const year = new Date().getFullYear()
 
 const directory = [
@@ -41,12 +40,13 @@ const hubs = [
             <img src="/brand/floko-logo-nav-dark.png" alt="Floko Events" width="142" height="36" class="hidden w-auto h-8 dark:block" />
           </NuxtLink>
           <p class="max-w-md text-sm leading-relaxed" style="color: var(--ink-secondary)">
-            The dedicated UK directory &amp; ticketing platform for local business
+            The dedicated UK directory &amp; fair-fee ticketing platform for local business
             networking. Launching across Exeter, Devon &amp; the South West, built for SME
             founders, freelancers, and regional organisers nationwide.
           </p>
           <p class="text-xs" style="color: var(--ink-muted)">
-            £0 to list · Stripe checkout with QR check-in · Free events stay free.
+            Free external listings forever · Direct UK ticketing at 3.5% + 35p per paid ticket ·
+            Zero forced attendee sign-up walls.
           </p>
         </div>
 
@@ -81,7 +81,7 @@ const hubs = [
         style="border-color: var(--border); color: var(--ink-muted)"
       >
         <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <p>© {{ year }} Floko Events · All times in UK time (Europe/London).</p>
+          <p>© {{ year }} Floko Events Ltd · Registered in England &amp; Wales (Company No. 17616803). All times in UK time (Europe/London).</p>
           <NuxtLink to="/terms" class="hover:underline">Terms &amp; Conditions</NuxtLink>
           <NuxtLink to="/privacy" class="hover:underline">Privacy Policy</NuxtLink>
         </div>

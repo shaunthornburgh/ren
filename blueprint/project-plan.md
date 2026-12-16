@@ -1,9 +1,9 @@
 # Project Plan
 
 > Seeded by `/adopt` from the existing codebase plus a short interview. Updated
-> for full visual parity with Floko Events and a public rebrand from Ren to
-> Floko. Items marked `> TODO (confirm)` are inferences; correct them before
-> `/overview` if needed.
+> for full visual parity with Floko Events, a public rebrand from Ren to Floko,
+> and exact Floko marketing copy. Items marked `> TODO (confirm)` are
+> inferences; correct them before `/overview` if needed.
 
 ## 1. Problem - What problem are we solving?
 
@@ -13,8 +13,8 @@ platforms. Attendees need one place to discover events, buy tickets, and keep
 track of the ones they hold.
 
 The public-facing product is Floko. Every public page must match Floko Events
-exactly (layout, spacing, colors, typography, components, and sections) while
-staying on the existing Nuxt + FastAPI stack.
+exactly (layout, spacing, colors, typography, components, sections, and
+marketing copy) while staying on the existing Nuxt + FastAPI stack.
 
 > TODO (confirm): problem statement inferred from the code and "independent
 > organizers" answer. Add anything specific (fees, UX, community focus).
@@ -28,7 +28,7 @@ staying on the existing Nuxt + FastAPI stack.
 
 ## 3. Features - What does the MVP need?
 
-Already shipped (1–26):
+Already shipped (1–27):
 
 - Email/password registration and login with JWT and roles
 - User profiles with avatars and public profile pages
@@ -56,27 +56,28 @@ Already shipped (1–26):
 - Floko design system and header (Feature 24)
 - Directory homepage (Feature 25)
 - Homepage exact match (Feature 26), including hero and directory (26a) and lower sections (26b)
+- Rebrand Ren to Floko (Feature 27)
 
 **Floko visual parity (current direction):**  
-Every public page must match the corresponding Floko Events page exactly.
-Use the Floko codebase as the visual source of truth. Port the UI into Nuxt/Vue.
-Keep the existing backend, routes, auth, and data model. Where Floko has
-sections or filters with no data yet, use static/placeholder content so the page
-matches, then wire real data in later features.
+Every public page must match the corresponding Floko Events page exactly,
+including marketing copy. Use the Floko codebase and live site as the source of
+truth. Port the UI into Nuxt/Vue. Keep the existing backend, routes, auth, and
+data model. Where Floko has sections or filters with no data yet, use
+static/placeholder content so the page matches, then wire real data in later
+features.
 
-**Public name:** Floko. Feature 27 replaces the Ren wordmark, logo, and remaining
-public “Ren” copy with Floko. Routes and backend identifiers stay as they are.
+**Public name:** Floko. Routes and backend identifiers stay as they are.
 
-Claims that are not true for this product stay accurate even under the Floko
-name. Do not restore “3.5% + 35p”, “book without an account”, free external
-listings, or “Floko Events Ltd” company lines unless those become true.
+Marketing copy matches the live Floko site, including fee, listing, and
+checkout claims, even where those are not yet true for this product. Making
+the claims true is tracked separately (fee modes and related features).
 
-Page-by-page order after the rebrand (see `build-plan.md`):
+Page-by-page order (see `build-plan.md`):
 - Event detail exact match
 - Groups, Venues, Blog, Advertise, Digest pages
 - Organiser portal styling
 - Auth pages
-- Then remaining data features (categories, room vibe, etc.)
+- Then remaining data features (categories, room vibe, fee modes, etc.)
 
 Remaining roadmap items live in `build-plan.md`.
 
@@ -116,8 +117,9 @@ The user confirmed this stack and structure are intentional. The Floko port stay
 > TODO (confirm): not established. Options include a per-ticket platform fee or
 > organizer subscription. Leave blank if not decided.
 
-Do not display Floko’s “3.5% + 35p” or “half the Eventbrite fee” claims until a
-fee model is decided and implemented.
+Marketing copy may match Floko’s public site exactly, including fee, listing,
+and checkout claims, even where those are not yet true for this product.
+Making the claims true is tracked separately (fee modes and related features).
 
 ## 7. UI/UX - How should this look and feel?
 
@@ -137,9 +139,9 @@ Target:
 - Inter and Plus Jakarta Sans
 - Persisted light/dark theme
 
-Copy that would be false for this product stays accurate (fees, guest checkout,
-free external listings, company registration). Visual parity does not require
-false claims.
+Public marketing copy matches Floko’s live site, including the value strip,
+footer fee line, meta title/description, and related claims. Product behaviour
+may lag the copy until later features land.
 
 Reference:
 - Live: https://floko-events.vercel.app

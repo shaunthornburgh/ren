@@ -395,25 +395,27 @@ const CREATE_EVENT = '/dashboard/events/new'
       <!-- Visual Sponsor & Showcase Examples -->
       <SponsorExamples />
 
-      <!-- Organiser Value Strip (Ren-true copy) -->
+      <!-- Organiser Dual-Mode Value Strip -->
       <section class="p-6 rounded-3xl sm:p-8 ren-card-elevated">
         <div class="grid gap-6 md:grid-cols-3">
           <div class="space-y-1.5">
             <span class="inline-block rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
-              £0 to list
+              £0 Forever
             </span>
-            <h3 class="text-base font-bold">Free events stay free</h3>
+            <h3 class="text-base font-bold">Free External Listings</h3>
             <p class="text-sm leading-relaxed" style="color: var(--ink-secondary)">
-              Publishing an event costs nothing, and free events stay £0 for your guests.
+              Already using your own website or Eventbrite? List your event free and we send
+              local UK attendees straight to your booking page.
             </p>
           </div>
           <div class="space-y-1.5">
             <span class="inline-block rounded-full px-2.5 py-0.5 text-xs font-bold bg-[var(--bg-tint)] text-brand-purple-dark dark:text-[#d8b4fe]">
-              Stripe checkout
+              3.5% + 35p per paid ticket
             </span>
-            <h3 class="text-base font-bold">Direct ticketing with QR check-in</h3>
+            <h3 class="text-base font-bold">Fair Direct Ticketing</h3>
             <p class="text-sm leading-relaxed" style="color: var(--ink-secondary)">
-              Sell paid tickets through secure Stripe checkout. Guests get QR tickets by email, and you scan them in at the door.
+              Half the ticket fee of Eventbrite UK (6.95% + 59p). Free events stay £0, and guests
+              book in 30 seconds without creating an account.
             </p>
           </div>
           <div class="space-y-1.5">

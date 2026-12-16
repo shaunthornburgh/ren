@@ -1,6 +1,6 @@
 # Floko (Ren codebase) - Project Overview
 
-<!-- blueprint:source-hash bfd8c67ee96508d83fdc37c5ae0df5c41002745b26ea69de02b528af71149f48 -->
+<!-- blueprint:source-hash a010cabc52748a4e2d33cd9f2c070a15f994bec10c275cba787d35fbd5f34643 -->
 
 > Event ticketing for independent organizers and communities: run calendars of
 > events, sell tickets through Stripe, and check guests in by QR code.
@@ -49,8 +49,8 @@ anything.
 
 ## Features
 
-In build-plan order. Features 1-26 are shipped; 27 is next. Item 27 rebrands
-the public UI from Ren to Floko; 28-35 continue the Floko visual-parity port,
+In build-plan order. Features 1-27 are shipped (27 rebranded the public UI
+from Ren to Floko); 28 is next. 28-35 continue the Floko visual-parity port,
 page by page (static/placeholder content where Ren has no data yet); 36-44 wire
 real data behind it; 45-50 are the remaining pre-existing roadmap.
 
@@ -213,7 +213,7 @@ features extend them through idempotent scripts in `backend/scripts/`.
 
 > TODO: not decided. Plan lists per-ticket platform fee or organizer subscription as options.
 
-Until a fee model is decided and implemented, never display Floko's "3.5% + 35p" or "half the Eventbrite fee" claims.
+Public marketing copy may match Floko's site exactly, including fee, listing and checkout claims (e.g. "3.5% + 35p"), even before they are true here. Making them true is tracked separately (Fee modes, 44, and related features).
 
 ## UI/UX
 
@@ -225,9 +225,9 @@ same UI with static/placeholder content and wire real data later.
 - Brand: purple/magenta (`#8b2cf5` / `#741de0` / `#d93879`) with gradient CTAs
 - CSS variables for light and dark surfaces; light/dark theme persisted
 - Sticky header, hero layouts, filter rows, card styles and section structure copied from Floko, with the same spacing, typography treatment and component patterns
-- Public name and logo are Floko: use the logo/wordmark from `blueprint/reference/floko-events/public/brand/` (e.g. `floko-logo-nav-light.png` / `-dark.png`). Header button reads "List Free". Routes and backend identifiers stay unless a later feature renames them
+- Public name and logo are Floko (shipped in 27; light/dark nav logos in `frontend/public/brand/`). Header button reads "List Free". Routes and backend identifiers stay unless a later feature renames them
 - Inter and Plus Jakarta Sans (loaded since Feature 26a)
-- **Accurate copy rule:** visual parity never requires false claims. Keep fees, guest checkout ("book without an account"), free external listings and company registration ("Floko Events Ltd") accurate; don't restore them unless they become true
+- **Marketing copy matches Floko exactly:** value strip, footer fee line, meta title/description and related claims (fees, free external listings, guest checkout) follow the live Floko site even where product behaviour lags; later features make them true
 - Host tools stay under `/dashboard` but adopt Floko's organiser/admin styling where equivalents exist
 - Reuse Tailwind and Nuxt; no new CSS framework. Port the UI into Vue; do not copy Next.js or Supabase code
 - References: live https://floko-events.vercel.app; local (gitignored) `blueprint/reference/floko-events/`
@@ -262,8 +262,8 @@ Routes:
 
 ## Open questions
 
-- **Build-plan intro** - still says "Items 1-25 are already shipped" and suggests `/feature 26`; Feature 26 has shipped and 27 is next.
-- **Founder story under the rebrand** - the homepage founder block reads "Founder of Ren"; under Floko it becomes Nicky Dunn, founder of Floko, which the accurate-copy rule allows. Confirm that during Feature 27.
+- **Build-plan intro** - still says "Items 1-25 are already shipped" and suggests `/feature 26`; Features 26-27 have shipped and 28 is next.
+- **Copy ahead of product** - shipped pages (homepage value strip, footer, meta from 26b/27) still carry the earlier accurate-copy wording; restoring Floko's exact text is a `/fix`. Claims such as "3.5% + 35p", guest checkout and free external listings stay untrue until fee modes (44) and related work land.
 - **Fee modes (44) vs monetization** - pass-to-attendee vs absorb presumes a platform fee; §6 monetization is still undecided.
 - **Organiser followers (40)** - the `organizer` role no longer gates anything; "organiser" presumably means any host. Confirm.
 - **Groups (29) vs calendars** - groups overlap the existing calendars; define the boundary.
@@ -275,4 +275,3 @@ Routes:
 - **Pending migrations** - production must run `scripts.add_user_password_reset`, `scripts.add_discount_codes` and `scripts.add_waitlist` if not already done.
 - **Public data exposure** - the public hosts endpoint returns invited hosts' emails, and `GET /events/{id}` serves drafts; candidates for `/fix`.
 - **Table name** - project-plan §4 lists `faq_items`; the model table is `event_faq_items`.
-- **Stale feature numbers in code comments** - Feature 26 code comments cite the old numbering (e.g. "Features 35-37", "Feature 31", "Features 28-32"); they are now 36-38, 32 and 29-33.

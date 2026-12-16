@@ -29,7 +29,7 @@ export default defineNuxtConfig({
     head: {
       htmlAttrs: { lang: 'en' },
       // Page titles become "<page> | Floko Events" via the titleTemplate in app.vue.
-      title: 'Floko Events | UK Business Networking Directory & Ticketing',
+      title: 'Floko Events | UK Business Networking Directory & Fair Ticketing',
       meta: [
         { charset: 'utf-8' },
         { name: 'viewport', content: 'width=device-width, initial-scale=1' },
@@ -37,10 +37,10 @@ export default defineNuxtConfig({
           name: 'description',
           content:
             'Find local UK business networking events across Exeter, Devon, the South West ' +
-            'and online without the hunt. List free or sell tickets directly.',
+            'and online without the hunt. List free or sell direct tickets at 3.5% + 35p.',
         },
         { property: 'og:site_name', content: 'Floko Events' },
-        { property: 'og:title', content: 'Floko Events | UK Business Networking Directory & Ticketing' },
+        { property: 'og:title', content: 'Floko Events | UK Business Networking Directory & Fair Ticketing' },
         {
           property: 'og:description',
           content:
@@ -54,7 +54,7 @@ export default defineNuxtConfig({
         { name: 'twitter:title', content: 'Floko Events | UK Business Networking' },
         {
           name: 'twitter:description',
-          content: 'Find UK business networking without the hunt. List free or sell tickets directly.',
+          content: 'Find UK business networking without the hunt. List free or ticket directly for less.',
         },
       ],
       link: [
